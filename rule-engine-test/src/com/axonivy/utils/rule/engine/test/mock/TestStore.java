@@ -47,6 +47,11 @@ public final class TestStore {
     return dmn(model, decision, inputs).replace("  </decision>", table + "  </decision>");
   }
 
+  /** @return the model with that hit policy on its decision table, e.g. COLLECT: the table gives every matching rule */
+  public static String withHitPolicy(String dmn, String hitPolicy) {
+    return dmn.replace("<decisionTable ", "<decisionTable hitPolicy=\"" + hitPolicy + "\" ");
+  }
+
   public static String dmn(String model, String decision, String... inputs) {
     var inputData = new ArrayList<String>();
     var requirements = new ArrayList<String>();

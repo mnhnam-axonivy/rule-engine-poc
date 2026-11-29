@@ -1,6 +1,7 @@
 package com.axonivy.utils.rule.engine.dmn;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,7 +9,7 @@ import java.util.Objects;
 
 /**
  * What a version changes in the fields that processes map: the decisions, the inputs each one needs and the results
- * each one gives, with their types. The rules of a decision table, its conditions and their results, are no fields: a
+ * each one gives, with their types, and a new input of the model that no decision needs yet. The rules of a decision table, its conditions and their results, are no fields: a
  * rule owner changes them freely. A changed field needs changed processes first: the .dmn file of the project, the
  * mapping of its Business Rule Tasks and a deployment.
  */
@@ -19,6 +20,7 @@ public final class FieldChanges {
   private static final String FIELD_ADDED = "the decision '%3$s' has the new %1$s '%2$s'";
   private static final String FIELD_REMOVED = "the decision '%3$s' no longer has the %1$s '%2$s'";
   private static final String FIELD_RETYPED = "the %1$s '%2$s' of the decision '%3$s' changes from %4$s to %5$s";
+  private static final String INPUT_ADDED = "the model has the new input '%s', which no decision needs";
   private static final String INPUT = "input";
   private static final String OUTPUT = "output";
   private static final String ANY = "any";
@@ -43,7 +45,19 @@ public final class FieldChanges {
         compare(changes, OUTPUT, decision, old.outputs(), fields.outputs());
       }
     });
+    unneededInputs(version).stream().filter(input -> !project.inputNames().contains(input))
+        .forEach(input -> changes.add(INPUT_ADDED.formatted(input)));
     return changes;
+  }
+
+  /**
+   * @return the inputs of the model that no decision needs. A Business Rule Task with all decisions of the model maps
+   *         every input of the model, also these.
+   */
+  private static List<String> unneededInputs(DmnModelInfo info) {
+    var needed = new HashSet<String>();
+    info.decisions().forEach(decision -> needed.addAll(decision.requiredInputs()));
+    return info.inputNames().stream().filter(input -> !needed.contains(input)).toList();
   }
 
   private static void compare(List<String> changes, String kind, String decision, Map<String, String> before,

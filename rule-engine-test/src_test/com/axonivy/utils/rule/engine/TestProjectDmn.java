@@ -182,6 +182,25 @@ class TestProjectDmn {
     assertThat(DmnModelInfo.describeOutputs(info.decision("dueDate").orElseThrow())).isEqualTo("dueDate (date)");
   }
 
+  /**
+   * A table with several output columns gives one row, the entries of a structure, unless its hit policy gives every
+   * matching rule: then it gives one result, the list of its rows.
+   */
+  @Test
+  void tableThatGivesEveryMatchingRule_givesOneResult_aList() {
+    String oneRow = TestStore.dmn("offers", "offers", List.of("product", "score"), "amount");
+    assertThat(DmnModelInfo.parse(oneRow).decision("offers").orElseThrow().outputs())
+        .extracting(DmnModelInfo.Output::name).containsExactly("product", "score");
+
+    for (String hitPolicy : List.of("COLLECT", "RULE ORDER", "OUTPUT ORDER")) {
+      DmnModelInfo info = DmnModelInfo.parse(TestStore.withHitPolicy(oneRow, hitPolicy));
+      assertThat(info.decision("offers").orElseThrow().outputs()).as(hitPolicy)
+          .containsExactly(new DmnModelInfo.Output("offers", "list of structure"));
+    }
+    assertThat(DmnModelInfo.parse(TestStore.withHitPolicy(oneRow, "FIRST")).decision("offers").orElseThrow().outputs())
+        .as("FIRST gives one row").hasSize(2);
+  }
+
   /** The fields that processes map: the decisions, the inputs they need and the results they give, with their types. */
   @Test
   void fieldChanges_ofAVersionAgainstTheFileOfTheProject() {
@@ -196,6 +215,24 @@ class TestProjectDmn {
         .contains("the input 'purchaseAmount' of the decision 'discount' changes from number to Any");
     assertThat(FieldChanges.between(project, DmnModelInfo.parse(TestStore.dmn("discount", "other", "purchaseAmount"))))
         .containsExactly("the decision 'discount' is gone", "the decision 'other' is new");
+  }
+
+  /**
+   * An input that no decision needs changes no decision. A Business Rule Task with all decisions of the model maps
+   * every input of the model, so the new input is a changed field all the same.
+   */
+  @Test
+  void fieldChanges_ofAnInputThatNoDecisionNeeds() {
+    String file = TestStore.dmn("pricing", "discount", "amount");
+    String unneeded = "<inputData id=\"_input_region\" name=\"region\"><variable id=\"_input_var_region\" name=\"region\"/></inputData>";
+    DmnModelInfo project = DmnModelInfo.parse(file);
+    DmnModelInfo version = DmnModelInfo.parse(file.replace("  <decision ", "  " + unneeded + "\n  <decision "));
+
+    assertThat(version.decision("discount").orElseThrow().requiredInputs()).containsExactly("amount");
+    assertThat(FieldChanges.between(project, version))
+        .containsExactly("the model has the new input 'region', which no decision needs");
+    assertThat(FieldChanges.between(version, version)).as("the project has it too").isEmpty();
+    assertThat(FieldChanges.between(version, project)).as("an input that nothing needs may go").isEmpty();
   }
 
   @Test

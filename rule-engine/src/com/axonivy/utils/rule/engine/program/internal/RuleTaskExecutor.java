@@ -47,6 +47,8 @@ public class RuleTaskExecutor {
       + "input in the section Input of the Business Rule Task '%s', e.g. in.order.amount.";
   private static final String BY_NAME = "The Business Rule Task '%s' maps none of the inputs and results of %s: it "
       + "finds them by name in the process data, as before. Map them in its mask.";
+  private static final String NOT_ONE_ROW = "The decision '%s' has the output columns %s, but its result is not one "
+      + "row of them: %s. The Business Rule Task '%s' cannot fill a field per column from it.";
   private static final String NOTHING_WRITTEN = "The Business Rule Task '%s' maps no result of %s to a field: the "
       + "decision was evaluated, nothing was written. Choose the fields in the section Output of its mask.";
   /** The value of the decision dropdown that asked for a generated file, before files were created in the menu. */
@@ -183,7 +185,7 @@ public class RuleTaskExecutor {
       if (columns.isEmpty()) {
         written += write(new Result(selection, decision, decision), result.getValue(), data);
       } else {
-        Map<?, ?> structure = result.getValue() instanceof Map<?, ?> entries ? entries : Map.of();
+        Map<?, ?> structure = row(decision, columns, result.getValue());
         for (String column : columns) {
           written += write(new Result(selection, decision, column), structure.get(column), data);
         }
@@ -192,6 +194,17 @@ public class RuleTaskExecutor {
     if (written == 0) {
       Ivy.log().warn(NOTHING_WRITTEN.formatted(elementName(), selection.described()));
     }
+  }
+
+  /** @return the entries of the one row a decision with several output columns gives; none if no rule matched */
+  private Map<?, ?> row(String decision, List<String> columns, Object value) {
+    if (value == null) {
+      return Map.of();
+    }
+    if (value instanceof Map<?, ?> entries) {
+      return entries;
+    }
+    throw RuleErrors.mapping(NOT_ONE_ROW.formatted(decision, columns, value, elementName()));
   }
 
   /** @return the output columns of a decision that has several, empty if it gives a single result */

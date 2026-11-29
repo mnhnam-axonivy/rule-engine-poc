@@ -27,6 +27,10 @@ import org.xml.sax.SAXException;
  */
 public record DmnModelInfo(String name, String namespace, List<Input> inputs, List<Decision> decisions) {
 
+  /** The hit policies of a decision table that give every matching rule: its result is a list of rows. */
+  private static final Set<String> HIT_POLICIES_OF_A_LIST = Set.of("COLLECT", "RULE ORDER", "OUTPUT ORDER");
+  private static final String LIST_OF_ROWS = "list of structure";
+
   /**
    * @param typeRef the type as the file declares it, e.g. <code>tSupplierRating</code>
    * @param type the type for a reader: an item definition resolved to what it is, e.g. <code>string</code>,
@@ -40,7 +44,7 @@ public record DmnModelInfo(String name, String namespace, List<Input> inputs, Li
   /**
    * @param requiredInputs names of all inputs the decision depends on, directly or through other decisions
    * @param outputs what the decision gives: one result named like the decision, or the entries of a structure when
-   *          its decision table has several output columns
+   *          its decision table has several output columns and gives one row
    */
   public record Decision(String id, String name, String typeRef, List<String> requiredInputs, List<Output> outputs) {}
 
@@ -134,7 +138,8 @@ public record DmnModelInfo(String name, String namespace, List<Input> inputs, Li
 
   /**
    * One result named like the decision; or, when its decision table has several output columns, the entries of the
-   * structure it gives, named like the columns.
+   * structure it gives, named like the columns. A table that gives every matching rule gives one result too: the list
+   * of its rows.
    */
   private static List<Output> outputs(Element decision, Map<String, Element> items) {
     String name = decision.getAttribute("name");
@@ -144,6 +149,9 @@ public record DmnModelInfo(String name, String namespace, List<Input> inputs, Li
         continue;
       }
       var columns = children(child).stream().filter(column -> "output".equals(column.getLocalName())).toList();
+      if (columns.size() > 1 && HIT_POLICIES_OF_A_LIST.contains(child.getAttribute("hitPolicy"))) {
+        return List.of(new Output(name, LIST_OF_ROWS));
+      }
       if (columns.size() > 1) {
         return columns.stream()
             .map(column -> new Output(column.hasAttribute("name") ? column.getAttribute("name") : column.getAttribute("label"),

@@ -1384,6 +1384,130 @@
           "y": 1344
         }
       }
+    },
+    {
+      "id": "s11",
+      "type": "CallSubStart",
+      "name": "collected(TestData)",
+      "config": {
+        "signature": "collected",
+        "input": {
+          "params": [
+            {
+              "name": "data",
+              "type": "com.axonivy.utils.rule.engine.test.TestData",
+              "desc": ""
+            }
+          ],
+          "map": {
+            "out": "param.data"
+          }
+        },
+        "result": {
+          "params": [
+            {
+              "name": "data",
+              "type": "com.axonivy.utils.rule.engine.test.TestData",
+              "desc": ""
+            }
+          ],
+          "map": {
+            "result.data": "in"
+          }
+        }
+      },
+      "visual": {
+        "at": {
+          "x": 96,
+          "y": 1440
+        }
+      },
+      "connect": [
+        {
+          "id": "c11a",
+          "to": "b11"
+        }
+      ]
+    },
+    {
+      "id": "b11",
+      "type": "ProgramInterface",
+      "name": [
+        "Business Rule Task",
+        "collected"
+      ],
+      "config": {
+        "javaClass": "com.axonivy.utils.rule.engine.BusinessRuleTask",
+        "userConfig": {
+          "decision": "mock-collect#offices",
+          "decision[mock-collect#offices].input.amount": "in.amount",
+          "decision[mock-collect#offices].output.offices": "in.positions"
+        }
+      },
+      "visual": {
+        "at": {
+          "x": 280,
+          "y": 1440
+        },
+        "size": {
+          "width": 144,
+          "height": 60
+        }
+      },
+      "boundaries": [
+        {
+          "id": "x11",
+          "type": "ErrorBoundaryEvent",
+          "name": "rule:engine",
+          "config": {
+            "errorCode": "rule:engine",
+            "output": {
+              "code": [
+                "in.errorCode = error.getErrorCode();",
+                "in.errorMessage = error.getMessage();"
+              ]
+            }
+          },
+          "visual": {
+            "at": {
+              "x": 320,
+              "y": 1472
+            }
+          },
+          "connect": [
+            {
+              "id": "c11x",
+              "to": "e11",
+              "via": [
+                {
+                  "x": 320,
+                  "y": 1496
+                },
+                {
+                  "x": 464,
+                  "y": 1496
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "connect": [
+        {
+          "id": "c11b",
+          "to": "e11"
+        }
+      ]
+    },
+    {
+      "id": "e11",
+      "type": "CallSubEnd",
+      "visual": {
+        "at": {
+          "x": 464,
+          "y": 1440
+        }
+      }
     }
   ]
 }

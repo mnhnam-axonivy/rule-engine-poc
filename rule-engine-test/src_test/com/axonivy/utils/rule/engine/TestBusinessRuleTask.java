@@ -177,6 +177,62 @@ class TestBusinessRuleTask {
     assertThat(result.getNextStep()).as("the column reason").isEqualTo("Gold customer");
   }
 
+  /**
+   * A table with several output columns that gives every matching rule, e.g. with the hit policy COLLECT: its result
+   * is the list of its rows, which goes to the field chosen for the decision.
+   */
+  @Test
+  void tableThatGivesEveryMatchingRule_fillsAListField(BpmClient client) {
+    String dmn = TestStore.withHitPolicy(TestStore.dmn("mock-collect", "offices", List.of("city", "country"), "amount"), "COLLECT");
+    TestStore.store("mock-collect", dmn, VersionSource.API, null);
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results(
+        "{\"offices\":[{\"city\":\"Zug\",\"country\":\"CH\"},{\"city\":\"Wien\",\"country\":\"AT\"}]}"));
+
+    TestData result = run(client, "collected", sampleData());
+
+    assertThat(result.getErrorMessage()).isNull();
+    assertThat(result.getPositions()).extracting(Address::getCity).containsExactly("Zug", "Wien");
+    assertThat(result.getPositions()).extracting(Address::getCountry).containsExactly("CH", "AT");
+  }
+
+  /**
+   * The model says one row, the DMN engine gives a list: the fields of the columns are not filled with nothing, the
+   * element fails.
+   */
+  @Test
+  void resultThatIsNotOneRow_raisesMappingError(BpmClient client) {
+    TestStore.store("mock-columns", TestStore.dmn("mock-columns", "discount", List.of("discount", "reason"), "amount"),
+        VersionSource.API, null);
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results(
+        "{\"discount\":[{\"discount\":5,\"reason\":\"a\"},{\"discount\":7,\"reason\":\"b\"}]}"));
+    TestData data = sampleData();
+    data.setDiscount(99);
+
+    TestData result = run(client, "columns", data);
+
+    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
+    assertThat(result.getErrorMessage()).contains("The decision 'discount' has the output columns [discount, reason]")
+        .contains("not one row");
+    assertThat(result.getDiscount().intValue()).as("the field keeps its value").isEqualTo(99);
+  }
+
+  /** A table with several output columns and no matching rule gives nothing: the fields of its columns are emptied. */
+  @Test
+  void tableWithoutAMatchingRule_emptiesTheFieldsOfItsColumns(BpmClient client) {
+    TestStore.store("mock-columns", TestStore.dmn("mock-columns", "discount", List.of("discount", "reason"), "amount"),
+        VersionSource.API, null);
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"discount\":null}"));
+    TestData data = sampleData();
+    data.setDiscount(99);
+    data.setNextStep("before");
+
+    TestData result = run(client, "columns", data);
+
+    assertThat(result.getErrorMessage()).isNull();
+    assertThat(result.getDiscount()).isNull();
+    assertThat(result.getNextStep()).isNull();
+  }
+
   /** An element saved before its mask had a mapping maps nothing: it finds the fields by name, as it did then. */
   @Test
   void elementWithoutAnyMapping_findsTheFieldsByName(BpmClient client) {

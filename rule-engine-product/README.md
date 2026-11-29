@@ -89,7 +89,7 @@ REST client `ruleEngine` in `rest-clients.yaml`.
 | --- | --- | --- |
 | Decision | DMN decision | The decision to evaluate: `model › decision`, or `model › all decisions`. Each entry lists the inputs and results of its decision, with their types. |
 | Input | One per input the decision needs | The process data the input reads: a field like `in.invoice.orderAmount`, or a calculation like `in.total * 2`. Every input needs one. |
-| Output | One per result | The field the result fills, like `in.invoice.discountPercent`: a field, not a calculation. A result without a field is not written. With several output columns, each column is a row. |
+| Output | One per result | The field the result fills, like `in.invoice.discountPercent`: a field, not a calculation. A result without a field is not written. With several output columns, each column is a row. A table that gives every matching rule (hit policy COLLECT, RULE ORDER or OUTPUT ORDER) is one row: the list of its rows, for a list field. |
 
 The mask shows the rows of the first selected decision and marks process data whose type does not fit the input or
 result. That needs the inscription view of the VS Code extension in `vscode-designer` of this repository: the

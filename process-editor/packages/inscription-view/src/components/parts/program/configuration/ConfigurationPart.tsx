@@ -20,9 +20,9 @@ import { MacroInput } from '../../../widgets/code-editor/MacroInput';
 import { ScriptInput } from '../../../widgets/code-editor/ScriptInput';
 import { MultiSelectWidget } from '../../../widgets/multi-select/MultiSelectWidget';
 import { PathCollapsible } from '../../common/path/PathCollapsible';
-import { ChoiceMapping } from './ChoiceMapping';
-import { isChoiceScript, shownGroups } from './conditional-widgets';
 import './Configuration.css';
+import { isMappingField, shownGroups } from './field-mapping';
+import { FieldMapping } from './FieldMapping';
 import { useConfigurationData } from './useConfigurationData';
 
 export function useConfigurationPart(): PartProps {
@@ -55,18 +55,18 @@ const ConfigurationPart = () => {
         </PathCollapsible>
       ) : (
         groups.map((group, index) => {
-          const mapped = group.widgets.filter(isChoiceScript);
+          const mapped = group.widgets.filter(isMappingField);
           return (
-            <PathCollapsible label={group.name} defaultOpen={index === 0 || group.conditional} path={'userConfig'} key={group.name}>
+            <PathCollapsible label={group.name} defaultOpen={index === 0 || group.mapping} path={'userConfig'} key={group.name}>
               {group.widgets
-                .filter(widget => !isChoiceScript(widget))
+                .filter(widget => !isMappingField(widget))
                 .map((widget, wIndex) => (
                   // eslint-disable-next-line @eslint-react/no-array-index-key
                   <Field className='configuration-widget' key={wIndex}>
                     <Widget widget={widget} />
                   </Field>
                 ))}
-              {mapped.length > 0 && <ChoiceMapping widgets={mapped} />}
+              {mapped.length > 0 && <FieldMapping widgets={mapped} />}
             </PathCollapsible>
           );
         })

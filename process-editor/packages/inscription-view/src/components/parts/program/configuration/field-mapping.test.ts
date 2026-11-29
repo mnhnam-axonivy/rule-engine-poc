@@ -1,6 +1,6 @@
 import type { Group, Widget } from '@axonivy/process-editor-inscription-protocol';
 import { describe, expect, test } from 'vitest';
-import { conditionOf, isChoiceScript, shownGroups } from './conditional-widgets';
+import { isMappingField, mappingKeyOf, shownGroups } from './field-mapping';
 
 const script = (configKey: string): Widget => ({
   configKey,
@@ -23,18 +23,18 @@ const groups: Group[] = [
 const shown = (decision?: string) => shownGroups(groups, decision === undefined ? {} : { decision });
 const keysOf = (group?: Group) => group?.widgets.map(widget => ('configKey' in widget ? widget.configKey : 'label'));
 
-describe('conditional widgets', () => {
-  test('a key names its multi-select, its choice and its name', () => {
-    expect(conditionOf(script('decision[invoice-discount#discount].output.discountPercent'))).toEqual({
+describe('field mapping', () => {
+  test('a key names its multi-select, its value and its name', () => {
+    expect(mappingKeyOf(script('decision[invoice-discount#discount].output.discountPercent'))).toEqual({
       selectKey: 'decision',
       value: 'invoice-discount#discount',
       name: 'output.discountPercent'
     });
-    expect(conditionOf(script('decision[m[1].x#d].input.a'))).toEqual({ selectKey: 'decision', value: 'm[1].x#d', name: 'input.a' });
-    expect(conditionOf(script('note'))).toBeUndefined();
-    expect(conditionOf(script('[m].input.a'))).toBeUndefined();
-    expect(conditionOf(script('decision[m].'))).toBeUndefined();
-    expect(conditionOf(help)).toBeUndefined();
+    expect(mappingKeyOf(script('decision[m[1].x#d].input.a'))).toEqual({ selectKey: 'decision', value: 'm[1].x#d', name: 'input.a' });
+    expect(mappingKeyOf(script('note'))).toBeUndefined();
+    expect(mappingKeyOf(script('[m].input.a'))).toBeUndefined();
+    expect(mappingKeyOf(script('decision[m].'))).toBeUndefined();
+    expect(mappingKeyOf(help)).toBeUndefined();
   });
 
   test('only the widgets of the first chosen value are shown', () => {
@@ -43,17 +43,17 @@ describe('conditional widgets', () => {
     expect(keysOf(shown('m#a')[3])).toEqual(['note']);
   });
 
-  test('a group of choices without a shown widget disappears with its help', () => {
+  test('a group of mapping widgets without a shown one disappears with its help', () => {
     expect(shown('m#a').map(group => group.name)).toEqual(['Decision', 'Input', 'Output', 'Other']);
     expect(shown('m#b').map(group => group.name)).toEqual(['Decision', 'Input', 'Other']);
     expect(shown().map(group => group.name)).toEqual(['Decision', 'Other']);
-    expect(shown('m#a').map(group => group.conditional)).toEqual([false, true, true, false]);
+    expect(shown('m#a').map(group => group.mapping)).toEqual([false, true, true, false]);
   });
 
-  test('the script fields of a choice go into the mapping table, other widgets stay', () => {
-    expect(isChoiceScript(script('decision[m#a].input.amount'))).toBe(true);
-    expect(isChoiceScript(script('note'))).toBe(false);
-    expect(isChoiceScript(help)).toBe(false);
-    expect(isChoiceScript(select)).toBe(false);
+  test('the mapping fields go into the mapping table, other widgets stay', () => {
+    expect(isMappingField(script('decision[m#a].input.amount'))).toBe(true);
+    expect(isMappingField(script('note'))).toBe(false);
+    expect(isMappingField(help)).toBe(false);
+    expect(isMappingField(select)).toBe(false);
   });
 });

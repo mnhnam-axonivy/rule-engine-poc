@@ -19,8 +19,8 @@ const rowsOf = (widgets: Script[]): Row[] => {
   });
 };
 
-/** The script fields of the shown choice as a mapping table: a row per field, named by its label, its help as tooltip. */
-export const ChoiceMapping = ({ widgets }: { widgets: Script[] }) => {
+/** The mapping fields of the shown value as a mapping table: a row per field, named by its label, its help as tooltip. */
+export const FieldMapping = ({ widgets }: { widgets: Script[] }) => {
   const { config, updateUserConfig } = useConfigurationData();
   const rows = useMemo(() => rowsOf(widgets), [widgets]);
   const variableInfo = useMemo<VariableInfo>(

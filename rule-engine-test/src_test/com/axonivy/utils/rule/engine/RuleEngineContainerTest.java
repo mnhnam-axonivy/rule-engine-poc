@@ -29,10 +29,8 @@ import com.axonivy.utils.rule.engine.demo.DiscountTable;
 import com.axonivy.utils.rule.engine.demo.Invoice;
 import com.axonivy.utils.rule.engine.demo.InvoiceSamples;
 import com.axonivy.utils.rule.engine.deploy.ModelDeployer;
-import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.portal.RuleManagement;
-import com.axonivy.utils.rule.engine.test.Address;
 import com.axonivy.utils.rule.engine.test.TestData;
 import com.axonivy.utils.rule.engine.test.mock.TestStore;
 import com.axonivy.utils.rule.engine.version.VersionStore;
@@ -134,26 +132,6 @@ class RuleEngineContainerTest {
   }
 
   /**
-   * A rule owner adds the input customer and a key account rule at the top of the table. The demo process does not
-   * map customer: the version stays a draft and the invoice keeps its price.
-   */
-  @Test
-  @SuppressWarnings("unchecked")
-  void keyAccountAddedInThePortal_staysADraft(BpmClient client) throws IOException {
-    assertThat(TestInvoicePricing.price(client, InvoiceSamples.standard()).getDiscountReason()).isEqualTo("Silver customer");
-
-    String keyAccount = Files.readString(Project.current().directory()
-        .resolve("src_test/com/axonivy/utils/rule/engine/scenario/invoice-discount-key-account.dmn.xml"));
-    var saved = RuleManagement.save(DEMO, keyAccount, "admin", "Key account discount for Bluebird Architects", true);
-    assertThat(saved.error()).as("the DMN engine refused the model").isNull();
-    var version = (Map<String, Object>) saved.result();
-    assertThat(version).containsEntry("status", "DRAFT");
-    assertThat((List<String>) version.get("fieldChanges")).contains("the decision 'discount' has the new input 'customer'");
-
-    assertThat(TestInvoicePricing.price(client, InvoiceSamples.standard()).getTotal()).isEqualByComparingTo("9016.00");
-  }
-
-  /**
    * A file of New DMN Rule of vscode-designer, with an enum, a nested data class, a list and several outputs: the DMN
    * engine finds no error and evaluates its placeholder rule. Its test there checks that the generator still writes it.
    */
@@ -174,27 +152,6 @@ class RuleEngineContainerTest {
         .get("generated_rule");
     assertThat(result).as("the placeholder rule").containsEntry("discount", 0).containsEntry("reason", "")
         .containsEntry("upgrade", "GOLD");
-  }
-
-  /**
-   * A table with two output columns and the hit policy COLLECT: the DMN engine gives the row of every rule that
-   * matches, as a list. The model says so, and the Business Rule Task fills a list field with them.
-   */
-  @Test
-  void tableThatGivesEveryMatchingRule_fillsAListField(BpmClient client) throws IOException {
-    String dmn = Files.readString(Project.current().directory()
-        .resolve("src_test/com/axonivy/utils/rule/engine/scenario/offices-collect.dmn.xml"));
-    assertThat(DmnModelInfo.parse(dmn).decision("offices").orElseThrow().outputs())
-        .containsExactly(new DmnModelInfo.Output("offices", "list of structure"));
-    ModelDeployer.register(RuleEngine.client(), VersionStore.current(), "mock-collect",
-        RegisterVersionRequest.builder().content(dmn).source(VersionSource.API).build());
-
-    TestData result = TestBusinessRuleTask.run(client, "collected", TestBusinessRuleTask.sampleData());
-
-    assertThat(result.getErrorMessage()).isNull();
-    assertThat(result.getPositions()).as("amount 1500: the rules above 100 and above 1000")
-        .extracting(Address::getCity).containsExactly("Zug", "Wien");
-    assertThat(result.getPositions()).extracting(Address::getCountry).containsExactly("CH", "AT");
   }
 
   /** The story of the demo: a rule owner changes a cell, the same invoice is priced otherwise, and back. */

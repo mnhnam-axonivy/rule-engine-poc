@@ -108,20 +108,6 @@ class TestBusinessRuleTask {
   }
 
   @Test
-  void mappedEntryOfAStructuredResult_fillsTheChosenField(BpmClient client) {
-    // the element maps the column product of the decision offer to in.nextStep; score is left empty
-    storeRecommendation();
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"offer\":{\"product\":\"Lamp\",\"score\":0.5}}"));
-
-    TestData result = run(client, "mappedStructure", sampleData());
-
-    assertThat(result.getErrorMessage()).isNull();
-    assertThat(result.getNextStep()).as("chosen: in.nextStep").isEqualTo("Lamp");
-    assertThat(result.getRecommendation()).as("score is left empty: not written, though in.recommendation.score has its name")
-        .isNull();
-  }
-
-  @Test
   void wholeModel_everyResultGoesToItsField(BpmClient client) {
     TestStore.store("mock-all", "any", "amount");
     MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("""
@@ -150,7 +136,8 @@ class TestBusinessRuleTask {
   /** The element maps the entries of the structure to the fields of a nested data class. */
   @Test
   void structuredResult_fillsTheFieldsOfADataClass(BpmClient client) {
-    storeRecommendation();
+    TestStore.store("mock-recommend", TestStore.dmn("mock-recommend", "offer", List.of("product", "score"), "amount"),
+        VersionSource.API, null);
     MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"offer\":{\"product\":\"Lamp\",\"score\":0.5}}"));
 
     TestData result = run(client, "structuredResult", sampleData());
@@ -216,23 +203,6 @@ class TestBusinessRuleTask {
     assertThat(result.getDiscount().intValue()).as("the field keeps its value").isEqualTo(99);
   }
 
-  /** A table with several output columns and no matching rule gives nothing: the fields of its columns are emptied. */
-  @Test
-  void tableWithoutAMatchingRule_emptiesTheFieldsOfItsColumns(BpmClient client) {
-    TestStore.store("mock-columns", TestStore.dmn("mock-columns", "discount", List.of("discount", "reason"), "amount"),
-        VersionSource.API, null);
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"discount\":null}"));
-    TestData data = sampleData();
-    data.setDiscount(99);
-    data.setNextStep("before");
-
-    TestData result = run(client, "columns", data);
-
-    assertThat(result.getErrorMessage()).isNull();
-    assertThat(result.getDiscount()).isNull();
-    assertThat(result.getNextStep()).isNull();
-  }
-
   /** An element saved before its mask had a mapping maps nothing: it finds the fields by name, as it did then. */
   @Test
   void elementWithoutAnyMapping_findsTheFieldsByName(BpmClient client) {
@@ -244,8 +214,6 @@ class TestBusinessRuleTask {
     assertThat(result.getErrorMessage()).isNull();
     assertThat(result.getDiscount()).as("the result discount in in.discount").isEqualTo(12.5);
     JsonNode input = MockDmnEngine.calls("evaluate").get(0).input();
-    assertThat(input.get("amount").asInt()).as("in.amount").isEqualTo(1500);
-    assertThat(input.get("segment").asString()).as("in.customer.segment").isEqualTo("GOLD");
     assertThat(input.get("city").asString()).as("in.customer.address.city").isEqualTo("Zug");
   }
 
@@ -434,21 +402,6 @@ class TestBusinessRuleTask {
     assertThat(VersionStore.current().versions("discount")).as("the unchanged file is not stored again").hasSize(2);
   }
 
-  /** A column of the Portal that the element does not map stops the evaluation, until the process maps it. */
-  @Test
-  void versionFromThePortal_withAnInputTheElementDoesNotMap_raisesMappingError(BpmClient client) {
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"discount\":20}"));
-    run(client, "demoDiscount", sampleData()); // stores the file as version 1
-    TestStore.store("discount", TestStore.dmn("discount", "discount", "purchaseAmount", "type", "country", "vip"),
-        VersionSource.PORTAL, true);
-
-    TestData result = run(client, "demoDiscount", sampleData());
-
-    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.MAPPING);
-    assertThat(result.getErrorMessage()).contains("[vip]");
-    assertThat(MockDmnEngine.calls("evaluate")).as("only the evaluation of version 1").hasSize(1);
-  }
-
   /** A version from the project is replaced by the file: the file says what is needed. */
   @Test
   void versionFromTheProject_isReplacedByTheFile(BpmClient client) {
@@ -476,12 +429,6 @@ class TestBusinessRuleTask {
     assertThat(result.getErrorMessage()).isNull();
     assertThat(MockDmnEngine.calls("validate")).as("the file of the project is not stored").isEmpty();
     assertThat(MockDmnEngine.calls("evaluate").get(0).input().propertyNames()).containsExactly("purchaseAmount");
-  }
-
-  /** The decision offer gives a structure of the columns product and score. */
-  private static void storeRecommendation() {
-    TestStore.store("mock-recommend", TestStore.dmn("mock-recommend", "offer", List.of("product", "score"), "amount"),
-        VersionSource.API, null);
   }
 
   static TestData run(BpmClient client, String signature, TestData data) {

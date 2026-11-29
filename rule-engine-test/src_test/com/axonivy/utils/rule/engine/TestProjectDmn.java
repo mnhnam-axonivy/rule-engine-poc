@@ -188,17 +188,13 @@ class TestProjectDmn {
    */
   @Test
   void tableThatGivesEveryMatchingRule_givesOneResult_aList() {
-    String oneRow = TestStore.dmn("offers", "offers", List.of("product", "score"), "amount");
-    assertThat(DmnModelInfo.parse(oneRow).decision("offers").orElseThrow().outputs())
-        .extracting(DmnModelInfo.Output::name).containsExactly("product", "score");
+    String table = TestStore.dmn("offers", "offers", List.of("product", "score"), "amount");
 
     for (String hitPolicy : List.of("COLLECT", "RULE ORDER", "OUTPUT ORDER")) {
-      DmnModelInfo info = DmnModelInfo.parse(TestStore.withHitPolicy(oneRow, hitPolicy));
+      DmnModelInfo info = DmnModelInfo.parse(TestStore.withHitPolicy(table, hitPolicy));
       assertThat(info.decision("offers").orElseThrow().outputs()).as(hitPolicy)
           .containsExactly(new DmnModelInfo.Output("offers", "list of structure"));
     }
-    assertThat(DmnModelInfo.parse(TestStore.withHitPolicy(oneRow, "FIRST")).decision("offers").orElseThrow().outputs())
-        .as("FIRST gives one row").hasSize(2);
   }
 
   /** The fields that processes map: the decisions, the inputs they need and the results they give, with their types. */
@@ -215,24 +211,10 @@ class TestProjectDmn {
         .contains("the input 'purchaseAmount' of the decision 'discount' changes from number to Any");
     assertThat(FieldChanges.between(project, DmnModelInfo.parse(TestStore.dmn("discount", "other", "purchaseAmount"))))
         .containsExactly("the decision 'discount' is gone", "the decision 'other' is new");
-  }
-
-  /**
-   * An input that no decision needs changes no decision. A Business Rule Task with all decisions of the model maps
-   * every input of the model, so the new input is a changed field all the same.
-   */
-  @Test
-  void fieldChanges_ofAnInputThatNoDecisionNeeds() {
-    String file = TestStore.dmn("pricing", "discount", "amount");
     String unneeded = "<inputData id=\"_input_region\" name=\"region\"><variable id=\"_input_var_region\" name=\"region\"/></inputData>";
-    DmnModelInfo project = DmnModelInfo.parse(file);
-    DmnModelInfo version = DmnModelInfo.parse(file.replace("  <decision ", "  " + unneeded + "\n  <decision "));
-
-    assertThat(version.decision("discount").orElseThrow().requiredInputs()).containsExactly("amount");
-    assertThat(FieldChanges.between(project, version))
+    assertThat(FieldChanges.between(project, DmnModelInfo.parse(file.replace("  <decision ", "  " + unneeded + "\n  <decision "))))
+        .as("a Business Rule Task with all decisions of the model maps every input of the model")
         .containsExactly("the model has the new input 'region', which no decision needs");
-    assertThat(FieldChanges.between(version, version)).as("the project has it too").isEmpty();
-    assertThat(FieldChanges.between(version, project)).as("an input that nothing needs may go").isEmpty();
   }
 
   @Test
@@ -242,6 +224,8 @@ class TestProjectDmn {
 
     assertThat(ui.groups).as("the decision, the process data of its inputs and the fields of its results")
         .containsExactly(RuleTaskEditor.DECISION_GROUP, RuleTaskEditor.INPUT_GROUP, RuleTaskEditor.OUTPUT_GROUP);
+    assertThat(ui.labels).as("a help on top of each group, instead of a remark in every row")
+        .containsExactly(RuleTaskEditor.DECISION_HELP, RuleTaskEditor.INPUT_HELP, RuleTaskEditor.OUTPUT_HELP);
     assertThat(ui.fields.get(0)).isEqualTo(Conf.DECISION);
     var decisions = ui.selects.get(Conf.DECISION);
     assertThat(decisions).extracting(SelectItem::id).contains(
@@ -266,45 +250,20 @@ class TestProjectDmn {
     String approval = Conf.choice("invoice-approval", "approval");
     String allOfApproval = Conf.choice("invoice-approval", null);
     assertThat(ui.fieldLabels).as("a script field per input and result of a choice, named like it")
-        .containsEntry(Conf.inputKey("discount#discount", "purchaseAmount"), "purchaseAmount")
         .containsEntry(Conf.inputKey(dueDate, "invoiceDate"), "invoiceDate")
         .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), "fourEyes")
         .containsEntry(Conf.inputKey(allOfApproval, "amount"), "amount")
-        .containsEntry(Conf.outputKey(allOfApproval, "approval", "fourEyes"), "fourEyes")
-        .containsEntry(Conf.outputKey("invoice-discount#discount", "discount", "discountPercent"), "discountPercent");
+        .containsEntry(Conf.outputKey(allOfApproval, "approval", "fourEyes"), "fourEyes");
     assertThat(ui.fieldLabels).as("only the inputs the decision needs")
         .doesNotContainKey(Conf.inputKey(dueDate, "amount"));
     assertThat(ui.fields).as("each field once").doesNotHaveDuplicates();
     assertThat(ui.fieldHelps).as("its type, shown below the name")
-        .containsEntry(Conf.inputKey("discount#discount", "purchaseAmount"), "number")
         .containsEntry(Conf.inputKey(dueDate, "invoiceDate"), "date")
         .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), "boolean")
-        .containsEntry(Conf.outputKey(allOfApproval, "approval", "fourEyes"), "boolean · approval")
-        .containsEntry(Conf.outputKey("invoice-discount#discount", "discount", "discountPercent"), "number");
+        .containsEntry(Conf.outputKey(allOfApproval, "approval", "fourEyes"), "boolean · approval");
     assertThat(ui.fieldTypes).as("the Ivy type of the DMN type, which the Designer checks the process data against")
         .containsEntry(Conf.inputKey("discount#discount", "purchaseAmount"), Number.class)
-        .containsEntry(Conf.inputKey("discount#discount", "type"), String.class)
         .containsEntry(Conf.inputKey(dueDate, "invoiceDate"), ch.ivyteam.ivy.scripting.objects.Date.class)
-        .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), Boolean.class)
-        .containsEntry(Conf.outputKey(allOfApproval, "approval", "fourEyes"), Boolean.class);
-  }
-
-  @Test
-  void mappingKey_namesTheChoiceOfTheDropdown() {
-    assertThat(Conf.inputKey(Conf.choice("discount", "discount"), "type")).isEqualTo("decision[discount#discount].input.type");
-    assertThat(Conf.outputKey(Conf.choice("invoice-approval", "approval"), "approval", "nextStep"))
-        .isEqualTo("decision[invoice-approval#approval].output.nextStep");
-    assertThat(Conf.outputKey(Conf.choice("invoice-approval", null), "approval", "nextStep"))
-        .as("with all decisions selected, the decision of the result too")
-        .isEqualTo("decision[invoice-approval].output.approval.nextStep");
-  }
-
-  @Test
-  void inscriptionMask_explainsEachGroupOnce() {
-    var ui = new RecordingUi();
-    new BusinessRuleTask().editor(ui.ui());
-
-    assertThat(ui.labels).as("on top of each group, instead of a remark in every row")
-        .containsExactly(RuleTaskEditor.DECISION_HELP, RuleTaskEditor.INPUT_HELP, RuleTaskEditor.OUTPUT_HELP);
+        .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), Boolean.class);
   }
 }

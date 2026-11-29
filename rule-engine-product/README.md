@@ -114,7 +114,7 @@ or a result without a type, or with the type `Any`, is refused too.
 
 | Where | What is checked |
 | --- | --- |
-| New DMN Rule | The panel lists every field; a field of another type is marked *(unsupported type)* and cannot be chosen. |
+| New DMN Rule | The dialog lists every field; a field of another type is marked *(unsupported type)* and cannot be chosen. |
 | The mask of the Business Rule Task | An input or a result of another type says *not supported* below its name, and so does its decision in the dropdown. |
 | A run of the Business Rule Task | A model with an input or a result of another type is not stored (`rule:engine:dmn`, code `UNSUPPORTED_TYPE`). Process data of another type, a field of another type, and process data that is a text where the model declares a number raise `rule:engine:mapping`. |
 | The Portal and the editor | **Check** reports the types that are not supported; such a model is not saved and not activated. |
@@ -139,19 +139,27 @@ catches all of them.
 
 ### 4. Create a DMN rule from your data classes
 
-With the VS Code extension in `vscode-designer` of this repository:
+The dialog **New DMN Rule** of the project `rule-engine-editor` creates the file. It runs on the engine of the
+Designer, so `rule-engine-editor` has to be in the workspace, or a project of it has to require it.
 
-1. Right-click the project and choose **Axon Ivy › New › DMN Rule**, then enter its name. The name must not be taken
-   by another `.dmn` file of the project or of the projects it requires.
-2. A panel opens. Under **Inputs** and **Outputs**, search the fields of the data classes of the project and of the
-   projects it requires, and choose one per row; **Add more** adds a row. A field of the types String, Boolean and
-   the number types can be chosen; a field of another type is marked *(unsupported type)*. **Create decision table** writes
-   `dmn/<name>.dmn`, **Skip** keeps a table with one input and one output to rename.
-3. Write your rules above the placeholder rule, in the DMN editor.
-4. Select the decision in a Business Rule Task and map its inputs and results.
+1. Right-click the project and choose **Axon Ivy › New › DMN Rule**: the VS Code extension in `vscode-designer` of
+   this repository opens the dialog in the browser of the Designer, for that project. Without the extension, open the
+   process start `NewDmnRule/newDmnRule.ivp` of `rule-engine-editor`, with the parameter `project` (optional).
+2. Enter the **name** of the rule. It must not be taken by another `.dmn` file of the project or of the projects it
+   requires.
+3. Under **Inputs** and **Outputs**, choose fields of the data classes of the project and of the projects it
+   requires; the lists have a search. A field of the types String, Boolean and the number types can be chosen; a
+   field of another type is marked *(unsupported type)*.
+4. **Create decision table** writes `dmn/<name>.dmn`. **Create empty table** writes a table with one input and one
+   output to rename.
+5. Open the file and write your rules above the placeholder rule, in the DMN editor.
+6. Select the decision in a Business Rule Task and map its inputs and results.
 
 The generated model has one input node per field, named like the field, and one decision table with a
 column per input and output: a string, a number or a boolean.
+
+The dialog creates files only in a project of the Designer. An engine keeps its projects packed: there the dialog
+offers no project and says so.
 
 ## Edit rules in the browser
 

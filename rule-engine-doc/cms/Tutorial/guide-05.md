@@ -12,34 +12,34 @@ You do not have to start a decision table from an empty file. Choose the fields 
 
 Your project has a `.dmn` file already? Select its decision, as the page [Use an existing DMN decision] shows.
 
-New DMN Rule is a command of the VS Code extension in `vscode-designer` of this repository.
+New DMN Rule is a dialog of the project `rule-engine-editor`, on the engine of the Designer: that project has to be in your workspace, or a project of it has to require it. The VS Code extension in `vscode-designer` of this repository opens it from the menu of a project.
 
 ---
 
 ## Name the rule
 
-Right-click the project, here `rule-engine-demo`, and choose **Axon Ivy › New › DMN Rule**. Enter the name of the rule: `invoice-approver` gives `dmn/invoice-approver.dmn`. The name is the name of the model, and it has to be one of its own:
+Right-click the project, here `rule-engine-demo`, and choose **Axon Ivy › New › DMN Rule**. The dialog **New DMN Rule** opens in the browser of the Designer, with that project selected. Enter the **name** of the rule: `invoice-approver` gives `dmn/invoice-approver.dmn`. The name is the name of the model, and it has to be one of its own:
 
 | Name | What happens |
 | --- | --- |
 | Empty, with a space, or starting with `-`, `_` or `.` | Refused: only letters, digits, `-`, `_` and `.` are allowed, starting with a letter or a digit. |
 | The name of a `.dmn` file in any folder of the project, or of a project it requires, such as `invoice-discount` | Refused, and the message names that file: the Business Rule Task would see only one of the two. |
-| A name of its own, such as `invoice-approver` | The file is created, and the panel to choose its fields opens. |
+| A name of its own, such as `invoice-approver` | Accepted: **Create decision table** writes the file. |
 
 ---
 
 ## Choose the fields
 
-The panel **Inputs and outputs of invoice-approver** has a list for each side:
+The dialog has a list for each side:
 
 | List | Value in the example | Meaning |
 | --- | --- | --- |
 | Inputs | `Invoice.total`, `Invoice.discountPercent` | The fields the decision reads. Each becomes an input named like its field, and a column of the table. |
 | Outputs | `Invoice.approver` | The field the decision fills. It becomes the output column. |
 
-Each row searches the fields of the data classes of the project and of the projects it requires: type a part of the name, the data class, the type or the project. **Add more** adds a row, the bin removes one. A field chosen in one row is not offered in another.
+Each list holds the fields of the data classes of the project and of the projects it requires, and has a search: type a part of the name, the data class or the type.
 
-**Create decision table** writes the file. It needs at least one input and one output, and refuses two inputs, or two outputs, with the same name, such as `Invoice.total` and `Order.total`: the names in a DMN have to be unique. **Skip** keeps a table with one input and one output, to rename in the DMN editor.
+**Create decision table** writes the file. It needs at least one input and one output, and refuses two inputs, or two outputs, with the same name, such as `Invoice.total` and `Order.total`: the names in a DMN have to be unique. It refuses a field that is chosen on both sides too. **Create empty table** writes a table with one input and one output, to rename in the DMN editor.
 
 ---
 

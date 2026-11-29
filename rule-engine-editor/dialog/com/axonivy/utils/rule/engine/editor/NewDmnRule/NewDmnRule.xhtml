@@ -1,0 +1,82 @@
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:f="jakarta.faces.core"
+      xmlns:h="jakarta.faces.html"
+      xmlns:ui="jakarta.faces.facelets"
+      xmlns:p="primefaces">
+<!--
+  New DMN Rule: a new rule for a project of the Designer. It asks for the name of the rule and for the fields of the
+  data classes that become its inputs and outputs, and writes dmn/<name>.dmn with a decision table for them.
+  The Designer opens the process start NewDmnRule/newDmnRule.ivp with the project of the menu it was chosen in.
+-->
+<h:body>
+  <ui:composition template="/layouts/frame-10-full-width.xhtml">
+    <ui:param name="cmsPath" value="/Dialogs/com/axonivy/utils/rule/engine/editor/NewDmnRule/" />
+    <ui:define name="title">#{ivy.cms.co(cmsPath.concat('Title'))}</ui:define>
+    <ui:define name="content">
+      <h:form id="form" styleClass="new-dmn-rule">
+        <div class="flex flex-column gap-3" style="max-width: 48rem">
+          <div class="flex flex-column gap-1">
+            <span class="text-xl font-semibold">#{ivy.cms.co(cmsPath.concat('Title'))}</span>
+            <span class="text-color-secondary">#{ivy.cms.co(cmsPath.concat('Intro'))}</span>
+          </div>
+
+          <h:panelGroup id="notices" layout="block">
+            <p:messages id="messages" closable="true" />
+            <ui:repeat value="#{data.rule.notices}" var="notice">
+              <p:staticMessage severity="#{notice.severity}" summary="#{notice.text}" styleClass="w-full mt-0 mb-2" />
+            </ui:repeat>
+          </h:panelGroup>
+
+          <div class="flex flex-column gap-1">
+            <p:outputLabel for="project" value="#{ivy.cms.co(cmsPath.concat('Project'))}" />
+            <p:selectOneMenu id="project" value="#{data.rule.project}" styleClass="w-full">
+              <f:selectItem itemLabel="#{ivy.cms.co(cmsPath.concat('ProjectPlaceholder'))}" itemValue="" noSelectionOption="true" />
+              <f:selectItems value="#{data.rule.projects}" />
+              <p:ajax listener="#{data.rule.projectChanged}" update="inputs outputs notices" />
+            </p:selectOneMenu>
+          </div>
+
+          <div class="flex flex-column gap-1">
+            <p:outputLabel for="name" value="#{ivy.cms.co(cmsPath.concat('Name'))}" />
+            <p:inputText id="name" value="#{data.rule.name}" styleClass="w-full"
+              placeholder="#{ivy.cms.co(cmsPath.concat('NamePlaceholder'))}" />
+            <small class="text-color-secondary">#{ivy.cms.co(cmsPath.concat('NameHelp'))}</small>
+          </div>
+
+          <div class="flex flex-column gap-1">
+            <p:outputLabel for="inputs" value="#{ivy.cms.co(cmsPath.concat('Inputs'))}" />
+            <p:selectCheckboxMenu id="inputs" value="#{data.rule.inputs}" multiple="true" filter="true"
+              filterMatchMode="contains" scrollHeight="320" styleClass="w-full"
+              emptyLabel="#{ivy.cms.co(cmsPath.concat('FieldsPlaceholder'))}">
+              <f:selectItems value="#{data.rule.options}" var="option" itemLabel="#{option.label}"
+                itemValue="#{option.id}" itemDisabled="#{not option.supported}" />
+            </p:selectCheckboxMenu>
+            <small class="text-color-secondary">#{ivy.cms.co(cmsPath.concat('InputsHelp'))}</small>
+          </div>
+
+          <div class="flex flex-column gap-1">
+            <p:outputLabel for="outputs" value="#{ivy.cms.co(cmsPath.concat('Outputs'))}" />
+            <p:selectCheckboxMenu id="outputs" value="#{data.rule.outputs}" multiple="true" filter="true"
+              filterMatchMode="contains" scrollHeight="320" styleClass="w-full"
+              emptyLabel="#{ivy.cms.co(cmsPath.concat('FieldsPlaceholder'))}">
+              <f:selectItems value="#{data.rule.options}" var="option" itemLabel="#{option.label}"
+                itemValue="#{option.id}" itemDisabled="#{not option.supported}" />
+            </p:selectCheckboxMenu>
+            <small class="text-color-secondary">#{ivy.cms.co(cmsPath.concat('OutputsHelp'))}</small>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <p:commandButton id="create" icon="ti ti-table-plus" value="#{ivy.cms.co(cmsPath.concat('Create'))}"
+              actionListener="#{data.rule.create}" process="@form" update="@form" />
+            <p:commandButton id="create-empty" icon="ti ti-table" styleClass="ui-button-outlined"
+              value="#{ivy.cms.co(cmsPath.concat('CreateEmpty'))}" title="#{ivy.cms.co(cmsPath.concat('CreateEmptyHint'))}"
+              actionListener="#{data.rule.createEmpty}" process="@form" update="@form" />
+            <p:commandButton id="close" icon="ti ti-x" styleClass="ui-button-flat"
+              value="#{ivy.cms.co(cmsPath.concat('Close'))}" actionListener="#{logic.close}" process="@this" immediate="true" />
+          </div>
+        </div>
+      </h:form>
+    </ui:define>
+  </ui:composition>
+</h:body>
+</html>

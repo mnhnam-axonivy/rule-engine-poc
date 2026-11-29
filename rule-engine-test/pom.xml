@@ -126,5 +126,76 @@
         </plugins>
       </build>
     </profile>
+    <profile>
+      <!-- mvn verify -Pweb.test: starts an Axon Ivy Engine of its own, deploys the projects to it
+           and runs the *WebIT classes against it over HTTP -->
+      <id>web.test</id>
+      <build>
+        <plugins>
+          <plugin>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <skip>true</skip>
+            </configuration>
+          </plugin>
+          <plugin>
+            <groupId>com.axonivy.ivy.ci</groupId>
+            <artifactId>project-build-plugin</artifactId>
+            <version>14.0.1</version>
+            <executions>
+              <execution>
+                <id>start.test.engine</id>
+                <phase>pre-integration-test</phase>
+                <goals>
+                  <goal>start-test-engine</goal>
+                  <goal>deploy-to-test-engine</goal>
+                </goals>
+              </execution>
+              <execution>
+                <id>test.engine.properties</id>
+                <phase>integration-test</phase>
+                <goals>
+                  <goal>ivy-integration-test-properties</goal>
+                </goals>
+              </execution>
+              <execution>
+                <id>stop.test.engine</id>
+                <phase>post-integration-test</phase>
+                <goals>
+                  <goal>stop-test-engine</goal>
+                </goals>
+                <configuration>
+                  <!-- Java 25 warns about native access on the console. The plugin reads the state of the
+                       engine from that output and would not recognise that the engine has stopped. -->
+                  <additionalVmOptions>--enable-native-access=ALL-UNNAMED</additionalVmOptions>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <artifactId>maven-failsafe-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>integration-test</id>
+                <goals>
+                  <goal>integration-test</goal>
+                </goals>
+              </execution>
+              <execution>
+                <id>verify</id>
+                <goals>
+                  <goal>verify</goal>
+                </goals>
+              </execution>
+            </executions>
+            <configuration>
+              <includes>
+                <include>**/*WebIT.java</include>
+              </includes>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
   </profiles>
 </project>

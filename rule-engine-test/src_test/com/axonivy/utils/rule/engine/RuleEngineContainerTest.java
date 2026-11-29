@@ -132,14 +132,14 @@ class RuleEngineContainerTest {
   }
 
   /**
-   * A file of New DMN Rule of vscode-designer, with a text, a number, a truth value and several outputs: the DMN
-   * engine finds no error and evaluates its placeholder rule. Its test there checks that the generator still writes it.
+   * A file of New DMN Rule, with a text, a number, a truth value and several outputs: the DMN engine finds no error
+   * and evaluates its placeholder rule. {@link TestNewDmnRule} checks that the generator still writes this file.
    */
   @Test
   @SuppressWarnings("unchecked")
   void generatedDmn_isValidAndRunsInTheDmnEngine() throws IOException {
-    String dmn = Files.readString(Project.current().directory().getParent()
-        .resolve("vscode-designer/extension/src/project-explorer/dmn-rule/fixtures/generated-rule.dmn"));
+    String dmn = Files.readString(Project.current().directory()
+        .resolve("src_test/com/axonivy/utils/rule/engine/scenario/generated-rule.dmn.xml"));
     assertThat(RuleEngine.client().validate(dmn).messages()).extracting(Message::severity).doesNotContain(Message.ERROR);
 
     ModelDeployer.register(RuleEngine.client(), VersionStore.current(), "generated-rule",

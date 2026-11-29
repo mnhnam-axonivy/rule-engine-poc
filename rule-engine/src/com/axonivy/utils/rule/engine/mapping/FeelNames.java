@@ -3,8 +3,8 @@ package com.axonivy.utils.rule.engine.mapping;
 import java.util.Set;
 
 /**
- * The way back from the name of a DMN input or result to the field it was named after. New DMN Rule of the Designer
- * names an input like its field; a field named like a word of FEEL gets a suffix there.
+ * Turns field names into names that are safe in FEEL expressions, and back. New DMN Rule names an input like its
+ * field; a Business Rule Task that maps nothing yet finds the field by the name of the input.
  */
 public final class FeelNames {
 
@@ -20,6 +20,31 @@ public final class FeelNames {
 
   public static boolean isReserved(String name) {
     return name != null && KEYWORDS.contains(name);
+  }
+
+  /**
+   * A FEEL name starts with a letter or "_" and goes on with letters, digits and "_".
+   *
+   * @return a valid FEEL name for the field name: a reserved word gets a suffix, a digit at the start gets a "_" in
+   *         front, every other illegal character becomes "_"
+   */
+  public static String toFeelName(String fieldName) {
+    if (fieldName == null || fieldName.isBlank()) {
+      return "_";
+    }
+    var name = new StringBuilder();
+    fieldName.codePoints().forEach(character -> {
+      boolean isStart = name.isEmpty();
+      if (Character.isLetter(character) || character == '_' || (!isStart && Character.isDigit(character))) {
+        name.appendCodePoint(character);
+      } else if (isStart && Character.isDigit(character)) {
+        name.append('_').appendCodePoint(character);
+      } else {
+        name.append('_');
+      }
+    });
+    var result = name.toString();
+    return isReserved(result) ? result + RESERVED_SUFFIX : result;
   }
 
   /**

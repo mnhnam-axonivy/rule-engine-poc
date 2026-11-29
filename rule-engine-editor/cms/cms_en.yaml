@@ -5,6 +5,35 @@ Dialogs:
         rule:
           engine:
             editor:
+              NewDmnRule:
+                Title: "New DMN Rule"
+                Intro: "Choose fields of your data classes: each becomes an input or an output of a decision table. Fields of the types String, Number and Boolean can be chosen; a field of another type is marked \"(unsupported type)\". Map them to process data in the Business Rule Task afterwards."
+                Project: "Project"
+                ProjectPlaceholder: "Choose the project that gets the rule"
+                Name: "Name"
+                NamePlaceholder: "e.g. member-discount"
+                NameHelp: "The name of the model and of its file in the folder dmn: letters, digits, \"-\", \"_\" and \".\", starting with a letter or a digit."
+                Inputs: "Inputs"
+                InputsHelp: "The fields the decision reads. Each becomes an input named like its field."
+                Outputs: "Outputs"
+                OutputsHelp: "The fields the decision fills. Each becomes an output named like its field."
+                FieldsPlaceholder: "Choose fields of the data classes"
+                UnsupportedType: "(unsupported type)"
+                Create: "Create decision table"
+                CreateEmpty: "Create empty table"
+                CreateEmptyHint: "A table with one input and one output, to rename in the DMN editor"
+                Close: "Close"
+                Description: "Created with New DMN Rule. Inputs: {0}. Outputs: {1}. Map them to process data in the Business Rule Task."
+                Messages:
+                  NoProject: "No project of this application takes a new file. A DMN rule is created in a project of the Designer."
+                  NoProjectChosen: "Choose the project that gets the rule."
+                  InvalidName: "Enter a name for the rule: only letters, digits, \"-\", \"_\" and \".\" are allowed, starting with a letter or a digit, without spaces."
+                  NameTaken: "A DMN rule named {0} exists already: {2} in project {1}. Choose another name, the Business Rule Task sees only one of them."
+                  NoFields: "Choose at least one input and one output field."
+                  DuplicateInput: "Two chosen inputs are named \"{0}\". The inputs of a DMN rule need different names: choose other fields."
+                  DuplicateOutput: "Two chosen outputs are named \"{0}\". The outputs of a DMN rule need different names: choose other fields."
+                  InputAndOutput: "{0} is chosen as input and as output. Choose it on one side only."
+                  Created: "Created {0} in project {1}, with the decision {2}. Open the file to write its rules, then select its decision in a Business Rule Task and map it."
               RuleEditor:
                 Title: "Rule {0}"
                 Check: "Check"

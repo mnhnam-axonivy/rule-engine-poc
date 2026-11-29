@@ -1,0 +1,11 @@
+{
+  "$schema" : "https://json-schema.axonivy.com/14.0/project/data-class.json",
+  "simpleName" : "NewDmnRuleData",
+  "namespace" : "com.axonivy.utils.rule.engine.editor.NewDmnRule",
+  "fields" : [ {
+    "name" : "rule",
+    "type" : "com.axonivy.utils.rule.engine.editor.NewDmnRuleController",
+    "comment" : "The new rule: its project, its name, the chosen fields, and what the last try to create it said",
+    "modifiers" : [ ]
+  } ]
+}

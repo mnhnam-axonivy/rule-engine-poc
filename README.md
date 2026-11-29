@@ -204,8 +204,10 @@ Build the Portal with `mvn install -f portal-components` and `mvn verify -f port
   change the same model at the same moment are not coordinated.
 - **Dropdown**: the inscription API of 14.0.1 has no single-select and no button. The decision dropdown is the
   multi-select widget, the first selected entry is used.
-- **New DMN Rule**: a `.dmn` file is created in the menu of a project, Axon Ivy > New > DMN Rule of the VS Code
-  extension in `vscode-designer/`. The Business Rule Task only selects decisions of existing files.
+- **New DMN Rule**: a `.dmn` file is created in the dialog NewDmnRule of `rule-engine-editor`, which the connector
+  backs: it reads the data classes, checks the name and generates the file (`dmn.generator`). The VS Code extension
+  in `vscode-designer/` only opens that dialog, with Axon Ivy > New > DMN Rule in the menu of a project. The
+  Business Rule Task only selects decisions of existing files.
 - **The mask needs the patched inscription view**: the inscription API builds the mask without the configuration of
   the element, so its groups Input and Output hold the mapping fields of every decision of the project. The
   inscription view of the extension in `vscode-designer/` shows those of the first selected decision only, and marks

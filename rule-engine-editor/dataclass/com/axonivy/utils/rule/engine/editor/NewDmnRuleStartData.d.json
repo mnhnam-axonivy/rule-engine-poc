@@ -1,0 +1,12 @@
+{
+  "$schema" : "https://json-schema.axonivy.com/14.0/project/data-class.json",
+  "simpleName" : "NewDmnRuleStartData",
+  "namespace" : "com.axonivy.utils.rule.engine.editor",
+  "comment" : "The process start of the dialog for a new rule, see NewDmnRule/newDmnRule.ivp",
+  "fields" : [ {
+    "name" : "project",
+    "type" : "String",
+    "comment" : "Name of the project that gets the rule; empty leaves the choice to the dialog",
+    "modifiers" : [ ]
+  } ]
+}

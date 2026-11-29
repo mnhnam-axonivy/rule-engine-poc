@@ -1,8 +1,10 @@
 package com.axonivy.utils.rule.engine.program.internal;
 
 import java.lang.reflect.Type;
+import java.util.Arrays;
 import java.util.Optional;
-import java.util.regex.Pattern;
+
+import org.apache.commons.lang3.StringUtils;
 
 import com.axonivy.utils.rule.engine.mapping.FieldLocator;
 import com.axonivy.utils.rule.engine.mapping.ValueConverter;
@@ -18,8 +20,6 @@ class ProcessData {
   /** The variable of the process data in IvyScript. */
   static final String VARIABLE = "in";
   private static final String RESULT = "result";
-  /** A field of the process data, e.g. <code>in.member.purchaseAmount</code>. */
-  private static final Pattern FIELD_PATH = Pattern.compile(VARIABLE + "(\\.[A-Za-z_$][A-Za-z0-9_$]*)+");
   private static final String UNREADABLE = "Cannot read the input field %s: %s";
   private static final String UNWRITABLE = "Cannot write the result to %s: %s";
 
@@ -38,7 +38,7 @@ class ProcessData {
 
   /** @return the declared type of a field path like <code>in.order.discount</code>, empty for anything else */
   Optional<Type> fieldType(String expression) {
-    return data != null && FIELD_PATH.matcher(expression).matches() ? FieldLocator.typeOf(type(), expression) : Optional.empty();
+    return data != null && isFieldPath(expression) ? FieldLocator.typeOf(type(), expression) : Optional.empty();
   }
 
   /** @return the value of a field or of a calculation, as JSON gives it to the DMN engine */
@@ -47,7 +47,7 @@ class ProcessData {
   }
 
   private Object value(String expression) {
-    if (FIELD_PATH.matcher(expression).matches()) {
+    if (isFieldPath(expression)) {
       var value = FieldLocator.read(data, expression);
       if (value.isPresent()) {
         return value.get().orElse(null);
@@ -59,6 +59,28 @@ class ProcessData {
     } catch (RuntimeException ex) {
       throw RuleErrors.mapping(UNREADABLE.formatted(expression, ex.getMessage()), ex);
     }
+  }
+
+  /**
+   * @return whether the expression is a field of the process data, e.g. <code>in.member.purchaseAmount</code>: the
+   *         variable and the names of fields, separated by dots. Anything else is a calculation.
+   */
+  private static boolean isFieldPath(String expression) {
+    String[] parts = StringUtils.splitPreserveAllTokens(expression, '.');
+    return parts != null && parts.length > 1 && VARIABLE.equals(parts[0])
+        && Arrays.stream(parts).skip(1).allMatch(ProcessData::isFieldName);
+  }
+
+  private static boolean isFieldName(String name) {
+    return !name.isEmpty() && isNameStart(name.charAt(0)) && name.chars().allMatch(c -> isNameStart(c) || isDigit(c));
+  }
+
+  private static boolean isNameStart(int c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '$';
+  }
+
+  private static boolean isDigit(int c) {
+    return c >= '0' && c <= '9';
   }
 
   /** Writes a result of the DMN engine to a field, converted to the type of the field. */

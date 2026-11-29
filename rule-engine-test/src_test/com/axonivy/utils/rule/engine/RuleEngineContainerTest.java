@@ -29,8 +29,10 @@ import com.axonivy.utils.rule.engine.demo.DiscountTable;
 import com.axonivy.utils.rule.engine.demo.Invoice;
 import com.axonivy.utils.rule.engine.demo.InvoiceSamples;
 import com.axonivy.utils.rule.engine.deploy.ModelDeployer;
+import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.portal.RuleManagement;
+import com.axonivy.utils.rule.engine.test.Address;
 import com.axonivy.utils.rule.engine.test.TestData;
 import com.axonivy.utils.rule.engine.test.mock.TestStore;
 import com.axonivy.utils.rule.engine.version.VersionStore;
@@ -172,6 +174,27 @@ class RuleEngineContainerTest {
         .get("generated_rule");
     assertThat(result).as("the placeholder rule").containsEntry("discount", 0).containsEntry("reason", "")
         .containsEntry("upgrade", "GOLD");
+  }
+
+  /**
+   * A table with two output columns and the hit policy COLLECT: the DMN engine gives the row of every rule that
+   * matches, as a list. The model says so, and the Business Rule Task fills a list field with them.
+   */
+  @Test
+  void tableThatGivesEveryMatchingRule_fillsAListField(BpmClient client) throws IOException {
+    String dmn = Files.readString(Project.current().directory()
+        .resolve("src_test/com/axonivy/utils/rule/engine/scenario/offices-collect.dmn.xml"));
+    assertThat(DmnModelInfo.parse(dmn).decision("offices").orElseThrow().outputs())
+        .containsExactly(new DmnModelInfo.Output("offices", "list of structure"));
+    ModelDeployer.register(RuleEngine.client(), VersionStore.current(), "mock-collect",
+        RegisterVersionRequest.builder().content(dmn).source(VersionSource.API).build());
+
+    TestData result = TestBusinessRuleTask.run(client, "collected", TestBusinessRuleTask.sampleData());
+
+    assertThat(result.getErrorMessage()).isNull();
+    assertThat(result.getPositions()).as("amount 1500: the rules above 100 and above 1000")
+        .extracting(Address::getCity).containsExactly("Zug", "Wien");
+    assertThat(result.getPositions()).extracting(Address::getCountry).containsExactly("CH", "AT");
   }
 
   /** The story of the demo: a rule owner changes a cell, the same invoice is priced otherwise, and back. */

@@ -1,0 +1,498 @@
+{
+  "a11y": {
+    "autocomplete": {
+      "noSuggestions": "Keine Vorschläge"
+    },
+    "diagram": {
+      "label": "Diagramm"
+    },
+    "hotkeyDesc": {
+      "center": "Zentrieren",
+      "fitToScreen": "Ansicht an Bildschirm anpassen",
+      "focusGraph": "Fokus auf den Graph",
+      "focusInscription": "Fokus auf die Inscription",
+      "focusToolbar": "Fokus auf die Toolbar",
+      "move": "Element oder Ansicht verschieben",
+      "navigationActivate": "Standardnavigation aktivieren",
+      "navigationActivatePosition": "Positionsbasierte Navigation aktivieren",
+      "origin": "Ursprungsansicht",
+      "resizeActivate": "Grössenänderungsmodus für ausgewähltes Element aktivieren",
+      "resizeDeactivate": "Grössenänderungsmodus für ausgewähltes Element deaktivieren",
+      "resizeDecrease": "Element verkleinern",
+      "resizeDefault": "Elementgrösse auf Standard setzen",
+      "resizeIncrease": "Element vergrößern",
+      "searchPalette": "Suche nach Elementen aktivieren",
+      "zoom": "In Element oder Ansicht hineinzoomen"
+    },
+    "hotkeyGroup": {
+      "graph": "Graph",
+      "inscription": "Inskription",
+      "move": "Verschieben",
+      "navigation": "Navigation",
+      "resize": "Grössenänderung",
+      "search": "Suche",
+      "toolbar": "Toolbar",
+      "viewport": "Ansicht"
+    },
+    "navigation": {
+      "off": "Navigation Aus: Drücken Sie 'N' für Standardnavigation, 'ALT+N' für positionsbasierte Navigation.",
+      "offPosition": "Positionsbasierte Navigation Aus: Drücken Sie 'N' für Standardnavigation, 'ALT+N' für positionsbasierte Navigation.",
+      "on": "Navigation Ein: Verwenden Sie die Pfeiltasten, um vorherige (←) oder nachfolgende (→) Elemente auszuwählen. Verwenden Sie die Pfeiltasten nach oben (↑) und unten (↓), um Pfade zu navigieren. Drücken Sie 'ESC', um zu beenden.",
+      "onPosition": "Positionsbasierte Navigation Ein: Navigieren Sie zu den nächstgelegenen Elementen mit den Pfeiltasten: (↑) für oben, (↓) für unten, (←) für vorheriges, (→) für nächstes Element. Drücken Sie 'ESC', um zu beenden."
+    },
+    "resize": {
+      "off": "Grössenänderung Aus: Drücken Sie 'ALT'+'A' für den Größenänderungsmodus.",
+      "on": "Grössenänderung Ein: Verwenden Sie Plus(+) und Minus(-), um die Größe zu ändern, 'STRG'+'0' für Standardgröße. Drücken Sie 'ESC', um zu beenden."
+    },
+    "search": {
+      "label": "Sucheingabe",
+      "placeholder": "Suche nach Elementen"
+    },
+    "ui": {
+      "command": "Befehl",
+      "keybinding": "Tastenkombination",
+      "menuTitle": "Tastenkombinationen",
+      "title": "Tastenkombinationen"
+    }
+  },
+  "browser": {
+    "attribute": {
+      "title": "Attribut"
+    },
+    "cms": {
+      "add": "Neuen CMS Eintrag hinzufügen",
+      "addFailed": "Hinzufügen zu CMS fehlgeschlagen",
+      "addSuccess": "Eintrag erfolgreich zu CMS hinzugefügt",
+      "requiredProjects": "Abhängige Projekte aktivieren",
+      "title": "CMS"
+    },
+    "code": {
+      "button": "Vollbild Code-Editor",
+      "title": "Code"
+    },
+    "condition": {
+      "info": "Generierte Bedingung",
+      "title": "Bedingung"
+    },
+    "dataClasses": "Datenklassen",
+    "empty": "Keine Daten gefunden",
+    "emptyInfo": "Kein Element ausgewählt.",
+    "function": {
+      "loadMore": "{{rowNumber}} von {{rowCount}} angezeigt",
+      "noType": "Kein Rückgabetyp definiert",
+      "title": "Funktion"
+    },
+    "ivyScriptTypes": "Ivy Script Datentypen",
+    "ownTypes": "Eigene Typen",
+    "role": {
+      "add": "Rolle zu {{role}} hinzufügen",
+      "addFailed": "Hinzufügen der neuen Rolle fehlgeschlagen",
+      "addSuccess": "Rolle erfolgreich hinzugefügt",
+      "message": {
+        "newRoleAlreadyExists": "Eine Rolle mit diesem Namen existiert bereits"
+      },
+      "newRole": "Neuer Rollenname",
+      "title": "Rolle"
+    },
+    "tableCol": {
+      "title": "Tabellenspalte"
+    },
+    "type": {
+      "asList": "Typ als Liste verwenden",
+      "empty": "Kein Typ gefunden, geben Sie einen passenden Suchbegriff ein",
+      "loadingTypes": "Lade weitere Typen...",
+      "searchAllTypes": "Über alle Typen suchen",
+      "title": "Typ"
+    }
+  },
+  "common": {
+    "hotkey": {
+      "help": "Hilfe öffnen ({{hotkey}})",
+      "redo": "Wiederholen ({{hotkey}})",
+      "undo": "Rückgängig ({{hotkey}})"
+    },
+    "label": {
+      "apply": "Anwenden",
+      "attribute": "Attribut",
+      "browser": "Browser",
+      "cancel": "Abbrechen",
+      "category": "Kategorie",
+      "close": "Schliessen",
+      "color": "Farbe",
+      "delete": "Löschen",
+      "description": "Beschreibung",
+      "mapping": "Zuordnung",
+      "name": "Name",
+      "pin": "Anheften",
+      "refresh": "Aktualisieren",
+      "roles": "Rollen",
+      "save": "Speichern",
+      "search": "Suchen",
+      "settings": "Einstellungen",
+      "theme": "Thema",
+      "type": "Typ",
+      "value": "Wert"
+    }
+  },
+  "history": {
+    "error": "Fehler beim Laden der Historie",
+    "lazyInvalid": "Fehlende Daten für Lazy Loading",
+    "lazyLoadError": "Daten konnten nicht geladen werden",
+    "loadingNode": "Wird geladen..."
+  },
+  "label": {
+    "action": "Aktion",
+    "allowAnonymous": "Anonym zulassen",
+    "code": "Code",
+    "colorEdit": "Farbe bearbeiten",
+    "colorNew": "Neue Farbe",
+    "column": "Spalte",
+    "condition": "Bedingung",
+    "customFields": "Benutzerdefinierte Felder",
+    "database": "Datenbank",
+    "duration": "Dauer",
+    "editorLoading": "Editor wird geladen...",
+    "editorPlaceholder": "Drücken Sie STRG + LEERTASTE für die Autovervollständigung",
+    "empty": "Keine Ergebnisse gefunden.",
+    "enterDesc": "Geben Sie eine Beschreibung ein",
+    "enterExpression": "Geben Sie einen Ausdruck ein",
+    "enterName": "Geben Sie einen Namen ein",
+    "enterUrl": "Geben Sie eine URL ein",
+    "error": "Fehler",
+    "expiry": "Fälligkeit",
+    "expression": "Ausdruck",
+    "mapped": "Zugeordnet",
+    "message": "Nachricht",
+    "openCMS": "CMS-Editor öffnen",
+    "openCustomField": "Konfiguration des benutzerdefinierten Feldes öffnen",
+    "openFile": "Datei öffnen",
+    "openUrl": "URL öffnen",
+    "output": "Ausgang",
+    "permission": "Berechtigung",
+    "process": "Prozess",
+    "removeRow": "Zeile entfernen",
+    "request": "Aufruf",
+    "reset": "{{name}} zurücksetzen",
+    "responsible": "Verantwortlich",
+    "timeout": "Zeitüberschreitung",
+    "URL": "URL",
+    "validationError": "Validierungsfehler",
+    "warning": "Warnung"
+  },
+  "message": {
+    "boundaryData": "Daten:",
+    "boundaryTitle": "Etwas ist schief gelaufen:",
+    "clickToReload": "{{message}} (Zum Aktualisieren klicken)",
+    "connectionClosed": "Verbindung zum Server wurde geschlossen.",
+    "connectionToServerError": "Verbindung zum Server fehlerhaft. Server wird heruntergefahren.",
+    "elementOpen": "Element öffnen",
+    "elementRedo": "Konfiguration wiederholen in: {{elementName}}",
+    "elementUndo": "Konfiguration rückgängig in: {{elementName}}",
+    "globalError": "Ein Fehler ist aufgetreten: {{error}}",
+    "noEditorForType": "Kein Editor für Typ gefunden: {{props.type}}",
+    "noNativeClipboardAccess": "Kein Zugriff auf das native Clipboard, Kopieren funktioniert nur in diesem Editor.",
+    "selectElement": "Wählen Sie ein Prozesselement aus"
+  },
+  "part": {
+    "cache": {
+      "entry": "Eintrag",
+      "entryDesc": "Geben Sie dem Eintrag einen Namen, der den Ergebnissatz (Abfrage) darstellt.",
+      "group": "Gruppe",
+      "groupDesc": "Geben Sie der Gruppe einen Namen, der die Entität der Ergebnisdaten darstellt.",
+      "lifetime": "Lebensdauer",
+      "lifetimeMode": {
+        "duration": "Dauer",
+        "fixed": "Feste Zeit",
+        "forever": "Für immer"
+      },
+      "mode": {
+        "cache": "Cache",
+        "cacheDesc": "Verwenden Sie diese Option, wenn Sie eine Operation aufrufen, die nur Daten liest.",
+        "invalidate": "Cache ungültig machen",
+        "invalidateMode": "Verwenden Sie diese Option, wenn Sie eine Operation aufrufen, die Daten ändert",
+        "noCache": "Nicht zwischenspeichern",
+        "noCacheMode": "Verwendet kein Caching.",
+        "title": "Modus"
+      },
+      "scope": "Scope",
+      "scopeMode": {
+        "application": "Applikation",
+        "applicationDesc": "Verwenden Sie diese Option, um Daten global zu cachen.",
+        "session": "Session",
+        "sessionDesc": "Verwenden Sie diese Option, um benutzerspezifische Daten zu cachen."
+      },
+      "title": "Cache"
+    },
+    "call": {
+      "dialog": {
+        "create": "Neuen HTML-Dialog erstellen",
+        "title": "Dialog"
+      },
+      "processStart": "Prozessstart",
+      "sub": {
+        "create": "Neuen Subprozess erstellen"
+      },
+      "title": "Prozess",
+      "trigger": {
+        "create": "Neuen Trigger-Prozess erstellen"
+      }
+    },
+    "case": {
+      "title": "Case"
+    },
+    "category": {
+      "empty": "<< Leer >>",
+      "emptyDesc": "Keine Kategorie auswählen"
+    },
+    "condition": {
+      "title": "Bedingung"
+    },
+    "db": {
+      "clientCreate": "Neue Datenbankverbindung erstellen",
+      "clientOpen": "Datenbankverbindung öffnen",
+      "definition": "Definition",
+      "direction": "Richtung",
+      "fields": "Felder",
+      "limit": "Limite",
+      "lotSize": "Batch-Größe",
+      "queryKind": "Abfrageart",
+      "quoteIvyScript": "IvyScript-Variablen zitieren",
+      "read": "Lesen",
+      "selectAllFields": "Alle Felder auswählen",
+      "sort": "Sortieren",
+      "sqlQuery": "SQL-Abfrage",
+      "startIndex": "Startindex",
+      "table": "Tabelle",
+      "title": "Abfrage"
+    },
+    "endPage": {
+      "title": "Endseite"
+    },
+    "error": {
+      "cause": "Fehlerursache",
+      "code": "Fehlercode",
+      "codeToThrow": "Zu werfender Fehlercode",
+      "empty": "<< Leer >>",
+      "emptyDesc": "Fängt alle Fehler ab",
+      "title": "Fehler"
+    },
+    "general": {
+      "displayName": "Anzeigename",
+      "meansAndDocuments": "Dokumentation",
+      "nameAndDescription": "Name / Beschreibung",
+      "tags": "Tags",
+      "title": "Allgemein"
+    },
+    "mail": {
+      "attachments": {
+        "error": "Fehler werfen wenn der Anhang fehlt",
+        "title": "Anhänge"
+      },
+      "content": {
+        "message": "Nachricht",
+        "title": "Inhalt",
+        "type": "Typ"
+      },
+      "header": {
+        "bcc": "BCC",
+        "cc": "CC",
+        "from": "Von",
+        "replyTo": "Antworten an",
+        "subject": "Betreff",
+        "title": "Kopfzeile",
+        "to": "An"
+      }
+    },
+    "output": {
+      "disablePermission": "Permission Checks deaktivieren (Dieses Skriptschritt als SYSTEM ausführen)",
+      "title": "Ausgang"
+    },
+    "permission": {
+      "allowProcessViewer": "Allen Workflow-Benutzern erlauben, den Prozess auf der Engine anzuzeigen",
+      "title": "Berechtigungen"
+    },
+    "processData": {
+      "dataClass": "Datenklasse",
+      "dataClassMessage": "Wenn sich die Prozessdatenklasse ändert, müssen alle bereits verwendeten Felder in der neuen Datenklasse vorhanden sein. Andernfalls werden vorhandene Zuordnungen und Skripte entfernt.",
+      "title": "Prozessdaten"
+    },
+    "program": {
+      "configuration": {
+        "title": "Konfiguration"
+      },
+      "error": {
+        "seconds": "Sekunden",
+        "timout": "Zeitüberschreitung",
+        "title": "Fehler"
+      },
+      "event": {
+        "id": "Ereignis-ID",
+        "title": "Ereignis",
+        "type": {
+          "continueWithoutEvent": "Ohne Warten fortfahren",
+          "destroyTask": "Task löschen",
+          "nothing": "Nichts tun"
+        }
+      },
+      "javaClass": "Java-Klasse",
+      "javaClassCreate": "Neue Java-Klasse erstellen",
+      "javaClassOpen": "Java-Klassenkonfiguration öffnen",
+      "start": {
+        "title": "Java Bean"
+      }
+    },
+    "request": {
+      "showOnStartList": "In der Startliste anzeigen",
+      "startPerHttp": "Dieser Prozess kann mit einem HTTP-Aufruf / -Link gestartet werden",
+      "title": "Aufruf"
+    },
+    "rest": {
+      "accept": "Akzeptieren",
+      "acceptProperties": "Akzeptiere-Eigenschaften",
+      "body": "Body",
+      "client": "Client",
+      "contentType": "Inhaltstyp",
+      "entityType": "Entitätstyp",
+      "headers": "Header-Bereich",
+      "jaxRs": "JAX-RS",
+      "kind": "Art",
+      "onError": "Bei Fehler (Verbindung, Zeitüberschreitung, etc.)",
+      "onNotSuccess": "Bei nicht erfolgreichem Statuscode (2xx)",
+      "openApi": "OpenAPI",
+      "parameters": "Parameter",
+      "properties": "Eigenschaften",
+      "readBodyType": "Body lesen als Typ (Ergebnisvariable)",
+      "resource": "Ressource",
+      "restConfigCreate": "Neuen Rest-Client erstellen",
+      "restConfigOpen": "Rest-Konfiguration öffnen",
+      "resultType": "Ergebnistyp",
+      "service": "Rest-Dienst"
+    },
+    "result": {
+      "paramter": "Ergebnisparameter",
+      "title": "Ergebnis"
+    },
+    "signal": {
+      "attachBusinessCase": "An den Business Case anhängen, der diesen Prozess ausgelöst hat",
+      "code": "Signalcode",
+      "empty": "<< Leer >>",
+      "emptyDesc": "Empfängt jedes Signal",
+      "title": "Signal"
+    },
+    "start": {
+      "inputParamters": "Eingangsparameter",
+      "signature": "Signatur",
+      "title": "Start"
+    },
+    "task": {
+      "delay": "Verzögerung",
+      "noTaskMessage": "Es ist kein ausgehender Prozesspfad verbunden.",
+      "notification": "Benachrichtigung",
+      "options": "Optionen",
+      "persist": "Task bei Erstellung persistieren",
+      "persistDisabled": "Task bei Erstellung speichern (Funktioniert nur, wenn anonyme Benutzer nicht erlaubt sind)",
+      "priority": "Priorität",
+      "skipTasklist": "Taskliste überspringen",
+      "suppress": "Unterdrücken",
+      "task": "Task",
+      "tasks": "Tasks",
+      "template": "Vorlage"
+    },
+    "trigger": {
+      "attachBusinessCase": "An den Business Case anhängen, der diesen Prozess ausgelöst hat",
+      "startTriggerable": "Dieser Prozess kann mit einer Trigger-Aktivität gestartet werden",
+      "title": "Trigger"
+    },
+    "ws": {
+      "authMessage": "Webdienst-Authentifizierung auf dem <a>process</a>",
+      "client": "Client",
+      "clientCreate": "Neuen WebService-Client erstellen",
+      "clientOpen": "WebService-Konfiguration öffnen",
+      "exception": "Ausnahme",
+      "exceptionHandling": "Ausnahmebehandlung verwenden",
+      "operation": "Operation",
+      "port": "Port",
+      "properties": "Eigenschaften",
+      "request": "Aufruf",
+      "title": "Webservice"
+    },
+    "wsprocess": {
+      "auth": {
+        "httpBasic": "HTTP Basic",
+        "none": "Keine/Container",
+        "wsSecurity": "WS-Sicherheit"
+      },
+      "authentication": "Authentifizierung",
+      "qualifiedName": "Qualifizierter Name",
+      "title": "Webservice-Prozess"
+    }
+  },
+  "priority": {
+    "exception": "Ausnahme",
+    "high": "Hoch",
+    "low": "Niedrig",
+    "normal": "Normal",
+    "script": "Skript"
+  },
+  "quickAction": {
+    "autoAlign": "Automatisch ausrichten ({{hotkey}})",
+    "bend": "Biegen ({{hotkey}})",
+    "color": "Farbe auswählen",
+    "connect": "Verbinden",
+    "createLane": "Lane erstellen",
+    "customIcon": "Benutzerdefiniertes Symbol",
+    "delete": "Löschen",
+    "editLabel": "Label bearbeiten ({{hotkey}})",
+    "goToSource": "Zur Quelle gehen ({{hotkey}})",
+    "information": "Information ({{hotkey}})",
+    "jump": "Springen ({{hotkey}})",
+    "openForm": "Formular öffnen ({{hotkey}})",
+    "reconnect": "Erneut verbinden ({{hotkey}})",
+    "searchCallers": "Aufrufer dieses Prozesses suchen ({{hotkey}})",
+    "selectType": "Aktivitätstyp auswählen",
+    "startProcess": "Prozess starten ({{hotkey}})",
+    "straighten": "Gerade machen ({{hotkey}})",
+    "toggleBreakpoint": "Haltepunkt umschalten ({{hotkey}})",
+    "unwrap": "Eingebetteten Unterprozess aufheben ({{hotkey}})",
+    "wrap": "In eingebetteten Subprozess zusammenfassen ({{hotkey}})"
+  },
+  "responsible": {
+    "delete": "Niemand, Task löschen",
+    "memberFromAttr": "Mitgliederliste aus Attribut",
+    "roleFromAttr": "Rolle aus Attribut",
+    "roles": "Rollen",
+    "userFromAttr": "Benutzer aus Attribut"
+  },
+  "tags": {
+    "addNew": "Neues Tag hinzufügen",
+    "new": "Hinzufügen",
+    "newTag": "Neues Tag",
+    "removeTag": "Tag {{tag}} entfernen"
+  },
+  "title": {
+    "inscription": "Inskription"
+  },
+  "tool": {
+    "jumpOut": "Eine Ebene höher springen ({{hotkey}})"
+  },
+  "toolbar": {
+    "activities": "Aktivitäten",
+    "allElements": "Alle Elemente",
+    "artifacts": "Artefakte",
+    "customIcon": "Benutzerdefiniertes Symbol",
+    "details": "Inskription",
+    "events": "Ereignisse",
+    "extensions": "Erweiterungen",
+    "gateways": "Gateways",
+    "grid": "Raster",
+    "marquee": "Marquee Tool ({{hotkey}})",
+    "openDataClass": "Datenklasse öffnen ({{hotkey}})",
+    "openFormEditor": "Formulareditor öffnen ({{hotkey}})",
+    "selection": "Auswahlwerkzeug"
+  },
+  "viewport": {
+    "center": "Zentrieren ({{hotkey}})",
+    "fitToScreen": "An Bildschirm anpassen ({{hotkey}})",
+    "origin": "Ursprungsbildschirm ({{hotkey}})"
+  }
+}

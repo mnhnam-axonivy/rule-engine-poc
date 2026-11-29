@@ -1,0 +1,13 @@
+{
+  "extends": "@axonivy/ts-config/package",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib",
+    "types": ["node", "reflect-metadata", "vite/client"],
+    "jsx": "react",
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true
+  },
+  "include": ["src", "src/translation/**/*.json"],
+  "references": [{ "path": "../protocol/tsconfig.json" }]
+}

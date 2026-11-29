@@ -1,0 +1,35 @@
+{
+  "name": "@axonivy/process-editor-inscription-core",
+  "version": "14.0.2-next",
+  "private": false,
+  "license": "(EPL-2.0 OR GPL-2.0 WITH Classpath-exception-2.0)",
+  "author": "Axon Ivy AG",
+  "homepage": "https://developer.axonivy.com/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/axonivy/process-editor"
+  },
+  "files": [
+    "lib",
+    "src"
+  ],
+  "dependencies": {
+    "@axonivy/process-editor-inscription-protocol": "workspace:~"
+  },
+  "peerDependencies": {
+    "@axonivy/jsonrpc": "~14.0.2-next"
+  },
+  "devDependencies": {
+    "@axonivy/jsonrpc": "next-14.0.2"
+  },
+  "type": "module",
+  "types": "lib/index",
+  "module": "lib/index",
+  "source": "src/index",
+  "scripts": {
+    "clean": "rimraf lib tsconfig.tsbuildinfo",
+    "build": "tsc --build",
+    "package": "tsc",
+    "type": "tsc --noEmit"
+  }
+}

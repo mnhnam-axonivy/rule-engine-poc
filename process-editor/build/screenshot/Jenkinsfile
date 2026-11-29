@@ -1,0 +1,54 @@
+pipeline {
+  agent any
+
+  options {
+    buildDiscarder(logRotator(numToKeepStr: '30', artifactNumToKeepStr: '5'))
+    disableConcurrentBuilds()
+  }
+
+  triggers {
+    cron '@midnight'
+  }
+
+  parameters {
+    string(name: 'engineSource', defaultValue: 'https://product.ivyteam.io/', description: 'Engine page url')
+  }
+
+  stages {
+    stage('Screenshots') {
+      steps {
+        script {
+          docker.build('node-webtest', '-f build/Dockerfile.playwright .').inside {
+            sh 'pnpm install && pnpm run update:axonivy:next'
+            sh 'pnpm run package'
+            dir ('playwright/process-test-project') {
+              maven cmd: "-ntp verify -Dengine.page.url=${params.engineSource} -Dwebtest.cmd=webtest:screenshots:process"
+            }
+            dir ('playwright/inscription-test-project') {
+              maven cmd: "-ntp verify -Dengine.page.url=${params.engineSource} -Dwebtest.cmd=webtest:screenshots:inscription"
+            }
+          }
+          archiveArtifacts artifacts: 'playwright/test-results/**', allowEmptyArchive: true
+          archiveArtifacts artifacts: 'playwright/process-test-project/target/**/ivy.log', allowEmptyArchive: true
+          archiveArtifacts artifacts: 'playwright/*/target/screenshots/**/*.png', allowEmptyArchive: true
+          withChecks('Screenshots') {
+            junit testDataPublishers: [[$class: 'StabilityTestDataPublisher']], testResults: 'node_modules/**/report.xml'
+          }
+        }
+      }
+    }
+    stage('Deploy') {
+      when {
+        expression { isReleasingBranch() && currentBuild.currentResult == 'SUCCESS' }
+      }
+      steps {
+        script {
+          docker.build('maven-build', '-f build/Dockerfile.maven .').inside {
+            maven cmd: '-ntp -f playwright/tests/screenshots deploy -Dorg.slf4j.simpleLogger.log.org.apache.maven.cli.transfer.Slf4jMavenTransferListener=warn'
+          }
+          archiveArtifacts 'playwright/tests/**/target/process-editor-screenshots-*.zip'
+        }
+      }
+    }
+  }
+}

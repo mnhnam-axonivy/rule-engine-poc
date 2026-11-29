@@ -1,0 +1,34 @@
+{
+  "private": true,
+  "name": "@axonivy/process-editor-playwright",
+  "version": "14.0.2-next",
+  "description": "Playwright tests for the Axon Ivy process editor",
+  "author": "Axon Ivy AG",
+  "homepage": "https://developer.axonivy.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/axonivy/process-editor"
+  },
+  "devDependencies": {
+    "@axonivy/process-editor-inscription-protocol": "workspace:~",
+    "@axonivy/process-editor-inscription-view": "workspace:~",
+    "@open-rpc/client-js": "2.1.0",
+    "@playwright/test": "1.65.1"
+  },
+  "type": "module",
+  "scripts": {
+    "type": "tsc --noEmit",
+    "build": "tsc --build",
+    "webtest": "playwright test --project=standalone-chrome",
+    "webtest:screenshots:process": "playwright test --project=screenshots-process",
+    "webtest:screenshots:inscription": "playwright test --project=screenshots-inscription",
+    "webtest:*": "playwright test --project=standalone-* --project=viewer-*",
+    "webtest:chrome": "playwright test --project=standalone-chrome --project=viewer-chrome",
+    "webtest:firefox": "playwright test --project=standalone-firefox --project=viewer-firefox",
+    "webtest:webkit": "playwright test --project=standalone-webkit --project=viewer-webkit",
+    "webtest:inscription:*": "playwright test --project=inscription-*",
+    "webtest:inscription:chrome": "playwright test --project=inscription-chrome",
+    "webtest:inscription:firefox": "playwright test --project=inscription-firefox",
+    "webtest:inscription:webkit": "playwright test --project=inscription-webkit"
+  }
+}

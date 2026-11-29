@@ -1,0 +1,78 @@
+pipeline {
+  agent any
+
+  options {
+    buildDiscarder(logRotator(numToKeepStr: '30', artifactNumToKeepStr: '5'))
+    disableConcurrentBuilds()
+  }
+
+  triggers {
+    cron '@midnight'
+  }
+
+  parameters {
+    string(name: 'engineSource', defaultValue: 'https://product.ivyteam.io/', description: 'Engine page url')
+    choice(name: 'browser', choices: ['', '*', 'chrome', 'firefox', 'webkit'], description: 'Browser used for integration tests (default: "all" on master/release, "chrome" on branch)')
+  }
+
+  stages {
+    stage('Inscription Integration Test') {
+      steps {
+        script {
+          docker.build('node-webtest', '-f build/Dockerfile.playwright .').inside {
+            sh 'pnpm install && pnpm run update:axonivy:next'
+            sh 'pnpm run package'
+            dir ('playwright/inscription-test-project') {
+              maven cmd: "-ntp verify -Dengine.page.url=${params.engineSource} -Dwebtest.cmd=webtest:inscription:${browser()}"
+            }
+          }
+          archiveArtifacts artifacts: 'playwright/test-results/**', allowEmptyArchive: true
+          archiveArtifacts artifacts: 'playwright/inscription-test-project/target/**/ivy.log', allowEmptyArchive: true
+          withChecks('Inscription Integration WebTest') {
+            junit testDataPublishers: [[$class: 'StabilityTestDataPublisher']], testResults: 'node_modules/**/report.xml'
+          }
+        }
+      }
+    }
+    stage('Protocol') {
+      when {
+        expression { isReleasingBranch() }
+      }
+      steps {
+        script {
+          catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE') {
+            docker.build('node', '-f build/Dockerfile.node .').inside {
+              def branchName = env.BRANCH_NAME.replace("/", "%252F")
+              sh '''
+                pnpm install
+                pnpm run protocol:inscription clean
+
+                artifacts="https://jenkins.ivyteam.io/job/core_json-schema/job/'''+branchName+'''/lastSuccessfulBuild/artifact"
+                devSchema="${artifacts}/build/schema/target/editor-ts/*/process-editor-inscription-tsgen.json/*zip*/schema.zip"
+                curl -o schema.zip ${devSchema}
+                unzip -j schema.zip
+                mv $PWD/process-editor-inscription-tsgen.json $PWD/inscription.json
+                pnpm run protocol:inscription generate $PWD/inscription.json
+
+                pnpm run build && pnpm run type && pnpm run lint:ci
+              '''
+            }
+          }
+          withChecks('Integration Protocol ESLint') {
+            recordIssues enabledForFailure: true, publishAllIssues: true, aggregatingResults: true, tools: [esLint(id: 'latest', pattern: 'packages/**/eslint.xml,integrations/**/eslint.xml')], qualityGates: [[threshold: 1, type: 'TOTAL', unstable: true]]
+          }
+        }
+      }
+    }
+  }
+}
+
+def browser() {
+  if (params.browser == '') {
+    if (isReleasingBranch()) {
+      return '*'
+    }
+    return 'chrome'
+  }
+  return params.browser;
+}

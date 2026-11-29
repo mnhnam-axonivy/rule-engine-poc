@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { decisionName, type DmnField, type DmnType, DmnTypes, generateDmn, toFeelName } from './dmn-generator';
+import { decisionName, type DmnField, type DmnType, DmnTypes, firstFreeName, generateDmn, toFeelName } from './dmn-generator';
 
 const segment: DmnType = { kind: 'enumeration', name: 'tSegment', values: ['GOLD', 'SILVER', 'STANDARD'] };
 const address: DmnType = {
@@ -47,6 +47,21 @@ test.describe('toFeelName', () => {
     expect(toFeelName('total-amount')).toBe('total_amount');
     expect(toFeelName('2nd')).toBe('_2nd');
     expect(toFeelName(' ')).toBe('_');
+  });
+});
+
+test.describe('firstFreeName', () => {
+  const taken = new Set(['discount', 'discount2', 'rate_2']);
+  const isTaken = (name: string) => taken.has(name);
+
+  test('the wanted name if it is free', () => {
+    expect(firstFreeName('amount', isTaken)).toBe('amount');
+  });
+
+  test('else the first free one with a number, from 2 on', () => {
+    expect(firstFreeName('discount', isTaken)).toBe('discount3');
+    expect(firstFreeName('rate', isTaken, '_')).toBe('rate');
+    expect(firstFreeName('rate_2', isTaken, '_')).toBe('rate_2_2');
   });
 });
 

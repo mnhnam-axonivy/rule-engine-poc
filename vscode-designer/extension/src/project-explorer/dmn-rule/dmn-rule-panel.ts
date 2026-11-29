@@ -4,8 +4,9 @@ import { Messenger } from 'vscode-messenger';
 import { executeCommand } from '../../base/commands';
 import { extensionLogOutputChannel } from '../../base/extension-output-channel';
 import { createWebViewContent } from '../../editors/webview-helper';
-import { type DataClass, type DataClassField, DmnTypeMapper, readDataClasses, ruleFields } from './dataclass-fields';
+import { type DataClass, type DataClassField, fieldId, readDataClasses, ruleFields } from './dataclass-fields';
 import { type DmnField, generateDmn, toFeelName } from './dmn-generator';
+import { DmnTypeMapper } from './dmn-type-mapper';
 import { DmnRuleApplyRequest, DmnRuleInitRequest, type DmnRuleSelection, DmnRuleSkipNotification } from './protocol';
 
 /** @param projectDirs the project of the rule first, then the projects it requires */
@@ -16,7 +17,7 @@ type ChosenField = { label: string; field: DataClassField };
 const chosenFields = (ids: string[], dataClasses: DataClass[]): ChosenField[] =>
   ids.flatMap(id => {
     for (const dataClass of dataClasses) {
-      const field = dataClass.fields.find(candidate => id === `${dataClass.project}:${dataClass.qualifiedName}.${candidate.name}`);
+      const field = dataClass.fields.find(candidate => id === fieldId(dataClass, candidate));
       if (field) {
         return [{ label: `${dataClass.simpleName}.${field.name}`, field }];
       }

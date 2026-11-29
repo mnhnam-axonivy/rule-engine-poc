@@ -49,13 +49,13 @@ test.describe('dmnRuleTemplate', () => {
 
   test('a decision table with one input, one output and a placeholder rule', () => {
     const dmn = dmnRuleTemplate('member-discount');
-    expect(dmn).toMatch(
-      /^<\?xml version="1.0" encoding="UTF-8"\?>\n<definitions xmlns="https:\/\/www.omg.org\/spec\/DMN\/20230324\/MODEL\/"/
-    );
+    expect(
+      dmn.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/"')
+    ).toBe(true);
     expect(dmn).toContain('<inputData id="_input_input" name="input">');
     expect(dmn).toContain('<decision id="_decision_output" name="output">');
     expect(dmn).toContain('<decisionTable id="_table_output" hitPolicy="FIRST">');
-    expect(dmn.match(/<rule /g)).toHaveLength(1);
+    expect(dmn.split('<rule ')).toHaveLength(2);
     expect(dmn).toContain('<text>Placeholder: matches everything. Add your rules above this one.</text>');
   });
 });

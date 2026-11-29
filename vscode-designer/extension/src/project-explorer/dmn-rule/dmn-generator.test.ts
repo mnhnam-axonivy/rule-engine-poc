@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { decisionName, type DmnField, type DmnType, DmnTypes, generateDmn, toFeelName } from './dmn-generator';
+import { decisionName, type DmnField, type DmnType, DmnTypes, firstFreeName, generateDmn, toFeelName } from './dmn-generator';
 
 const segment: DmnType = { kind: 'enumeration', name: 'tSegment', values: ['GOLD', 'SILVER', 'STANDARD'] };
 const address: DmnType = {
@@ -21,6 +21,18 @@ const customer: DmnType = {
 };
 const field = (name: string, type: DmnType): DmnField => ({ name, type });
 
+/** The generator writes one element per line: the lines of the elements of that name, in the order of the file. */
+const elements = (dmn: string, name: string) =>
+  dmn
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line.startsWith(`<${name} `));
+
+const attribute = (element: string, name: string) => {
+  const start = element.indexOf(` ${name}="`) + ` ${name}="`.length;
+  return element.substring(start, element.indexOf('"', start));
+};
+
 test.describe('toFeelName', () => {
   test('a field name stays as it is', () => {
     expect(toFeelName('purchaseAmount')).toBe('purchaseAmount');
@@ -35,6 +47,21 @@ test.describe('toFeelName', () => {
     expect(toFeelName('total-amount')).toBe('total_amount');
     expect(toFeelName('2nd')).toBe('_2nd');
     expect(toFeelName(' ')).toBe('_');
+  });
+});
+
+test.describe('firstFreeName', () => {
+  const taken = new Set(['discount', 'discount2', 'rate_2']);
+  const isTaken = (name: string) => taken.has(name);
+
+  test('the wanted name if it is free', () => {
+    expect(firstFreeName('amount', isTaken)).toBe('amount');
+  });
+
+  test('else the first free one with a number, from 2 on', () => {
+    expect(firstFreeName('discount', isTaken)).toBe('discount3');
+    expect(firstFreeName('rate', isTaken, '_')).toBe('rate');
+    expect(firstFreeName('rate_2', isTaken, '_')).toBe('rate_2_2');
   });
 });
 
@@ -92,7 +119,7 @@ test.describe('generateDmn', () => {
       inputs: [field('customer', customer)],
       outputs: [field('discount', DmnTypes.NUMBER)]
     });
-    const labels = [...dmn.matchAll(/<input id="[^"]+" label="([^"]+)">/g)].map(match => match[1]);
+    const labels = elements(dmn, 'input').map(input => attribute(input, 'label'));
     expect(labels).toEqual(['customer.segment', 'customer.address.city', 'customer.address.zip']);
     expect(dmn).toContain('<variable id="_input_var_customer" name="customer" typeRef="tCustomer"/>');
     expect(dmn).toContain('<itemComponent id="_type_tCustomer_tags" name="tags" isCollection="true">\n      <typeRef>string</typeRef>');
@@ -104,7 +131,7 @@ test.describe('generateDmn', () => {
       inputs: [field('customer', customer)],
       outputs: [field('discount', DmnTypes.NUMBER)]
     });
-    const definitions = [...dmn.matchAll(/<itemDefinition id="[^"]+" name="([^"]+)"/g)].map(match => match[1]);
+    const definitions = elements(dmn, 'itemDefinition').map(definition => attribute(definition, 'name'));
     expect(definitions).toEqual(['tSegment', 'tStringList', 'tAddress', 'tCustomer']);
     expect(dmn).toContain('<text>&quot;GOLD&quot;, &quot;SILVER&quot;, &quot;STANDARD&quot;, null</text>');
   });
@@ -139,7 +166,11 @@ test.describe('generateDmn', () => {
 });
 
 test.describe('ids', () => {
-  const ids = (dmn: string) => [...dmn.matchAll(/ id="([^"]+)"/g)].map(match => match[1]);
+  const ids = (dmn: string) =>
+    dmn
+      .split('\n')
+      .filter(line => line.includes(' id="'))
+      .map(line => attribute(line, 'id'));
 
   test('names of letters outside of ASCII get ids of their own', () => {
     const dmn = generateDmn({

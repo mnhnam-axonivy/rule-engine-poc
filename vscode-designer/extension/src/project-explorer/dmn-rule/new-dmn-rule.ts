@@ -3,6 +3,7 @@ import type { ExtensionContext } from 'vscode';
 import { l10n, RelativePattern, Uri, workspace } from 'vscode';
 import { extensionLogOutputChannel } from '../../base/extension-output-channel';
 import { logErrorMessage } from '../../base/logging-util';
+import type { ProjectBean } from '../../engine/api/generated/client';
 import { IvyEngineManager } from '../../engine/engine-manager';
 import { type AddCommandSelectionContext } from '../ivy-project-explorer';
 import {
@@ -35,6 +36,27 @@ const sameDirectory = (a: string, b: string) => {
   return normalize(a) === normalize(b);
 };
 
+/** @returns the projects that the project requires, directly or through the projects it requires, nearest first */
+const requiredProjects = (project: ProjectBean, projects: ProjectBean[]) => {
+  const byId = new Map(projects.map(candidate => [candidate.id.id, candidate]));
+  const required: ProjectBean[] = [];
+  const seen = new Set([project.id.id]);
+  const toVisit = [project];
+  let current = toVisit.shift();
+  while (current) {
+    for (const dependency of current.dependencies) {
+      const dependsOn = byId.get(dependency.id);
+      if (dependsOn && !seen.has(dependsOn.id.id)) {
+        seen.add(dependsOn.id.id);
+        required.push(dependsOn);
+        toVisit.push(dependsOn);
+      }
+    }
+    current = toVisit.shift();
+  }
+  return required;
+};
+
 /**
  * @returns the directory of the project and of the projects it requires, its own first: the data classes the rule can
  *          use, as the engine resolves them. Without an engine, the project alone.
@@ -42,25 +64,11 @@ const sameDirectory = (a: string, b: string) => {
 const projectWithRequired = async (projectPath: string) => {
   try {
     const projects = (await IvyEngineManager.instance.projects(true)) ?? [];
-    const byId = new Map(projects.map(project => [project.id.id, project]));
-    const start = projects.find(project => sameDirectory(project.projectDirectory, projectPath));
-    const dirs = [projectPath];
-    const queue = start ? [start] : [];
-    const seen = new Set(queue.map(project => project.id.id));
-    for (let project = queue.shift(); project; project = queue.shift()) {
-      for (const dependency of project.dependencies) {
-        const required = byId.get(dependency.id);
-        if (required && !seen.has(required.id.id)) {
-          seen.add(required.id.id);
-          queue.push(required);
-          // a packed project has no data class files to read
-          if (!required.id.isIar && required.projectDirectory) {
-            dirs.push(required.projectDirectory);
-          }
-        }
-      }
-    }
-    return dirs;
+    const project = projects.find(candidate => sameDirectory(candidate.projectDirectory, projectPath));
+    const required = project ? requiredProjects(project, projects) : [];
+    // a packed project has no data class files to read
+    const unpacked = required.filter(candidate => !candidate.id.isIar && candidate.projectDirectory);
+    return [projectPath, ...unpacked.map(candidate => candidate.projectDirectory)];
   } catch (error) {
     extensionLogOutputChannel.warn(
       `The projects that ${projectPath} requires are unknown, only its own data classes are offered: ${error}`
@@ -96,7 +104,8 @@ export const addNewDmnRule = async (context: ExtensionContext, selectionContext:
         'Only letters, digits, "-", "_" and "." are allowed -- Must start with a letter or digit -- No spaces -- Cannot be empty'
       );
     }
-    const existing = state.project ? await existingRule(await projectDirsOf(state.project.path), name) : undefined;
+    const project = newDmnRuleData.project;
+    const existing = project ? await existingRule(await projectDirsOf(project.path), name) : undefined;
     if (existing) {
       return l10n.t(
         'A DMN rule with this name already exists: {0}. Choose another name, the Business Rule Task sees only one of them.',
@@ -141,16 +150,16 @@ export const addNewDmnRule = async (context: ExtensionContext, selectionContext:
   };
 
   const steps: InputStep<NewDmnRuleState>[] = [stepProject, stepName];
-  const projectPath = selectionContext.projectPathSelection;
-  const state: NewDmnRuleState = {
+  const selectedProjectPath = selectionContext.projectPathSelection;
+  const newDmnRuleData: NewDmnRuleState = {
     dialogTitle: l10n.t('Add New DMN Rule'),
     currentStep: 1,
     totalSteps: steps.length,
-    projectFromSelection: projectPath ? projectSelection(projectPath) : undefined
+    projectFromSelection: selectedProjectPath ? projectSelection(selectedProjectPath) : undefined
   };
 
   try {
-    await new MultiStepInput<NewDmnRuleState>().stepThrough(steps, state);
+    await new MultiStepInput<NewDmnRuleState>().stepThrough(steps, newDmnRuleData);
   } catch (err) {
     if (err instanceof MultiStepCancelledError) {
       if (err.message.trim()) {
@@ -161,15 +170,16 @@ export const addNewDmnRule = async (context: ExtensionContext, selectionContext:
     throw err;
   }
 
-  if (state.project === undefined || state.name === undefined) {
+  if (newDmnRuleData.project === undefined || newDmnRuleData.name === undefined) {
     throw new MultiStepInvalidStateError(
       'DMN rule creation failed due to corrupted input state. name or project selection is undefined. Current input state: ' +
-        JSON.stringify(state)
+        JSON.stringify(newDmnRuleData)
     );
   }
-  const name = dmnRuleName(state.name);
-  const uri = dmnRuleUri(state.project.path, name);
-  await workspace.fs.createDirectory(Uri.joinPath(Uri.file(state.project.path), DMN_FOLDER));
+  const projectPath = newDmnRuleData.project.path;
+  const name = dmnRuleName(newDmnRuleData.name);
+  const uri = dmnRuleUri(projectPath, name);
+  await workspace.fs.createDirectory(Uri.joinPath(Uri.file(projectPath), DMN_FOLDER));
   await workspace.fs.writeFile(uri, new TextEncoder().encode(dmnRuleTemplate(name)));
-  openDmnRulePanel(context, { model: name, uri, projectDirs: await projectDirsOf(state.project.path) });
+  openDmnRulePanel(context, { model: name, uri, projectDirs: await projectDirsOf(projectPath) });
 };

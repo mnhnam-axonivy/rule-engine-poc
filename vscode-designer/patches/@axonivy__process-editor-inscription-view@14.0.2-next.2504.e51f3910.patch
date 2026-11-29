@@ -9,20 +9,22 @@ index 35659c1e3ffc089a21e406643c27795d277f2687..1c35a9e273eb888f03216e4ca12e2ab1
 +/*$vite$:1*/.configuration-mapping-row{display:grid;grid-template-columns:minmax(6rem,35%) minmax(0,1fr);align-items:center;gap:var(--size-2)}.configuration-mapping-name{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}.configuration-mapping-type{color:var(--N500);font-size:11px}.configuration-mapping-value{display:flex;flex-direction:column;gap:var(--size-1);min-width:0}.configuration-group-label{display:inline-flex;align-items:center;gap:var(--size-2)}.configuration-group-label .ivy{font-size:16px}.info-text p{white-space:pre-wrap}
 \ No newline at end of file
 diff --git a/lib/inscription-view.js b/lib/inscription-view.js
-index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..0861648365355a9209ca6bed04c74a9e0a5b16ca 100644
+index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..ceaf6a4af3e54e3527284740df3fde5df8d762f1 100644
 --- a/lib/inscription-view.js
 +++ b/lib/inscription-view.js
-@@ -3949,6 +3949,111 @@ function oo() {
+@@ -3949,6 +3949,119 @@ function oo() {
  		icon: w.Configuration
  	};
  }
 +// A widget can belong to a choice of a multi-select of the same mask: its configKey is <selectKey>[<value>].<name>,
 +// e.g. decision[invoice-discount#discount].output.discountPercent. It is shown only while the first value chosen in
 +// the multi-select <selectKey> is <value>.
-+var rulesConditionalKey = /^([^[\]]+)\[(.*)\]\.(.+)$/;
 +var rulesConditionOf = (widget) => {
-+	let match = typeof widget.configKey === "string" ? rulesConditionalKey.exec(widget.configKey) : null;
-+	return match ? { selectKey: match[1], value: match[2], name: match[3] } : void 0;
++	let key = typeof widget.configKey === "string" ? widget.configKey : "";
++	// the value may hold brackets and dots itself, so it ends at the last "]." of the key
++	let open = key.indexOf("["), close = key.lastIndexOf("].");
++	if (open < 1 || close < open || close + 2 >= key.length || key.slice(0, open).includes("]")) return void 0;
++	return { selectKey: key.slice(0, open), value: key.slice(open + 1, close), name: key.slice(close + 2) };
 +};
 +var rulesIsShown = (widget, userConfig) => {
 +	let condition = rulesConditionOf(widget);
@@ -63,13 +65,19 @@ index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..0861648365355a9209ca6bed04c74a9e
 +	time: ["Time", "LocalTime", "OffsetTime"],
 +	duration: ["Duration", "Period"]
 +};
-+var rulesSimpleName = (type) => String(type ?? "").replace(/<.*$/, "").split(".").pop();
++var rulesSimpleName = (type) => String(type ?? "").split("<")[0].split(".").pop();
 +var rulesKindOf = (type) => Object.keys(rulesKinds).find((kind) => rulesKinds[kind].includes(rulesSimpleName(type)));
-+var rulesFieldPath = /^\s*in((?:\.[A-Za-z_$][\w$]*)+)\s*$/;
++var rulesIsNameStart = (c) => c >= "a" && c <= "z" || c >= "A" && c <= "Z" || c === "_" || c === "$";
++var rulesIsName = (name) => name !== "" && rulesIsNameStart(name[0]) && [...name].every((c) => rulesIsNameStart(c) || c >= "0" && c <= "9");
++// The fields of a path of the process data, e.g. invoice and total of in.invoice.total; none for a calculation.
++var rulesFieldsOf = (expression) => {
++	let [variable, ...fields] = String(expression ?? "").trim().split(".");
++	return variable === "in" && fields.every((field) => rulesIsName(field)) ? fields : [];
++};
 +var rulesFieldType = (expression, info) => {
-+	let match = rulesFieldPath.exec(expression ?? "");
-+	let type = match ? info.variables.find((variable) => variable.attribute === "in")?.type : void 0;
-+	for (let name of match ? match[1].slice(1).split(".") : []) {
++	let fields = rulesFieldsOf(expression);
++	let type = fields.length > 0 ? info.variables.find((variable) => variable.attribute === "in")?.type : void 0;
++	for (let name of fields) {
 +		type = (info.types[type] ?? []).find((field) => field.attribute === name)?.type;
 +	}
 +	return type;
@@ -124,7 +132,7 @@ index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..0861648365355a9209ca6bed04c74a9e
  var so = () => {
  	let { t: e } = O(), { config: t } = ao(), { context: n } = I(), r = z("meta/program/editor", {
  		context: n,
-@@ -3962,14 +4067,19 @@ var so = () => {
+@@ -3962,14 +4075,19 @@ var so = () => {
  			message: "No configuration needed",
  			variant: "info"
  		})
@@ -148,7 +156,7 @@ index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..0861648365355a9209ca6bed04c74a9e
  	}, e.name)) });
  }, co = ({ widget: e }) => {
  	let { config: t, updateUserConfig: n } = ao();
-@@ -3988,6 +4098,7 @@ var so = () => {
+@@ -3988,6 +4106,7 @@ var so = () => {
  		});
  	}
  	if (uo(e)) {

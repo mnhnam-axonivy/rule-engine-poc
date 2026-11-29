@@ -1,6 +1,6 @@
 import type { NotificationType, RequestType } from 'vscode-messenger-common';
 
-/** The messages between the extension and this webview, see extension/src/project-explorer/dmn-rule/protocol.ts */
+// keep in sync with extension/src/project-explorer/dmn-rule/protocol.ts
 export type RuleField = {
   id: string;
   name: string;

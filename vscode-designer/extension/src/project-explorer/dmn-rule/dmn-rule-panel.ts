@@ -9,13 +9,10 @@ import { type DmnField, generateDmn, toFeelName } from './dmn-generator';
 import { dmnTypeOf } from './dmn-type';
 import { DmnRuleApplyRequest, DmnRuleInitRequest, type DmnRuleSelection, DmnRuleSkipNotification } from './protocol';
 
-/** @param projectDirs the project of the rule first, then the projects it requires */
 export type DmnRule = { model: string; uri: Uri; projectDirs: string[] };
 
-/** A chosen field with its DMN type, and with its data class for a message. */
 type ChosenField = { label: string; field: DmnField };
 
-/** @returns the fields with these ids. Only a field of a supported type has a DMN type: no other one can be chosen. */
 const chosenFields = (ids: string[], dataClasses: DataClass[]): ChosenField[] =>
   ids.flatMap(id => {
     for (const dataClass of dataClasses) {
@@ -33,7 +30,6 @@ const duplicateName = (chosen: ChosenField[]) => {
   return names.find((name, index) => names.indexOf(name) !== index);
 };
 
-/** @returns why the chosen fields cannot become a DMN rule, or undefined if they can */
 const problemOf = (inputs: ChosenField[], outputs: ChosenField[]) => {
   if (inputs.length === 0 || outputs.length === 0) {
     return l10n.t('Choose at least one input and one output field.');
@@ -56,16 +52,11 @@ const description = (inputs: ChosenField[], outputs: ChosenField[]) =>
 
 const logProblem = (message: string) => extensionLogOutputChannel.warn(message);
 
-/**
- * Lets the author choose the fields of the data classes that the new rule reads and fills, then generates the DMN
- * from them. The file is opened when the panel closes, with or without chosen fields.
- */
 export const openDmnRulePanel = (context: ExtensionContext, rule: DmnRule) => {
   const panel = window.createWebviewPanel('ivy.dmnRule', l10n.t('DMN Rule {0}', rule.model), ViewColumn.Active, {
     enableScripts: true,
     retainContextWhenHidden: true
   });
-  // the webview shows a spinner while the data classes are read
   const loading = readDataClasses(rule.projectDirs, logProblem);
   const messenger = new Messenger();
   messenger.registerWebviewPanel(panel);

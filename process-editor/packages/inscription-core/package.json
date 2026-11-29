@@ -20,7 +20,8 @@
     "@axonivy/jsonrpc": "~14.0.2-next"
   },
   "devDependencies": {
-    "@axonivy/jsonrpc": "next-14.0.2"
+    "@axonivy/jsonrpc": "next-14.0.2",
+    "@axonivy/ts-config": "next-14.0.2"
   },
   "type": "module",
   "types": "lib/index",

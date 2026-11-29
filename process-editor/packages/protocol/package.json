@@ -31,5 +31,8 @@
   ],
   "type": "module",
   "types": "lib/index",
-  "module": "lib/index"
+  "module": "lib/index",
+  "devDependencies": {
+    "@axonivy/ts-config": "next-14.0.2"
+  }
 }

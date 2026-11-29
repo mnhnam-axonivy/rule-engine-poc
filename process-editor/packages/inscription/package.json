@@ -26,6 +26,7 @@
     "react-aria": "^3.38"
   },
   "devDependencies": {
+    "@axonivy/ts-config": "next-14.0.2",
     "@axonivy/ui-components": "next-14.0.2",
     "@axonivy/ui-icons": "next-14.0.2",
     "@types/react": "^19.3.0",

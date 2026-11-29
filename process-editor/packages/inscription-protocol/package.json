@@ -25,6 +25,7 @@
     "type": "tsc --noEmit"
   },
   "devDependencies": {
+    "@axonivy/ts-config": "next-14.0.2",
     "json-schema-to-typescript": "^16.0.0"
   }
 }

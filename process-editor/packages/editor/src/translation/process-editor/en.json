@@ -318,9 +318,7 @@
     },
     "program": {
       "configuration": {
-        "title": "Configuration",
-        "typeMismatchInput": "Type mismatch: {{field}} is {{found}}, the input needs {{required}}.",
-        "typeMismatchOutput": "Type mismatch: the result is {{required}}, {{field}} is {{found}}."
+        "title": "Configuration"
       },
       "error": {
         "seconds": "Seconds",

@@ -43,10 +43,10 @@ describe('ConfigurationPart', () => {
     expect(screen.getByLabelText('Directory')).toHaveValue('/tmp/myDir');
   });
 
-  test('mapping rows of the first selected decision, with a type mismatch', async () => {
+  test('the script fields of the first selected decision as a mapping table', async () => {
     customRender(<Part />, {
       wrapperProps: {
-        data: { config: { userConfig: { decision: 'm#a', 'decision[m#a].input.amount': 'in.tier' } } },
+        data: { config: { userConfig: { decision: 'm#a', 'decision[m#a].input.amount': 'in.total' } } },
         meta: {
           groups: [
             {
@@ -56,6 +56,7 @@ describe('ConfigurationPart', () => {
             {
               name: 'Input',
               widgets: [
+                { text: 'The process data each input reads.', multiline: false, widgetType: 'LABEL' },
                 {
                   configKey: 'decision[m#a].input.amount',
                   label: 'amount',
@@ -74,18 +75,15 @@ describe('ConfigurationPart', () => {
                 }
               ]
             }
-          ],
-          inScripting: {
-            variables: [{ attribute: 'in', type: 'demo.Data', simpleType: 'Data', description: '' }],
-            types: { 'demo.Data': [{ attribute: 'tier', type: 'java.lang.String', simpleType: 'String', description: '' }] }
-          }
+          ]
         }
       }
     });
     await screen.findByText('amount');
-    expect(screen.getByText('number')).toBeInTheDocument();
     expect(screen.queryByText('tier')).not.toBeInTheDocument();
-    expect(await screen.findByText('Type mismatch: in.tier is String, the input needs Number.')).toBeInTheDocument();
+    expect(screen.getByText('The process data each input reads.')).toBeInTheDocument();
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('in.total')).toBeInTheDocument();
   });
 
   function assertState(expectedState: PartStateFlag, data?: DeepPartial<ConfigurationData>, validation?: ValidationResult) {

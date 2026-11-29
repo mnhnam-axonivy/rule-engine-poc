@@ -1,7 +1,6 @@
 import type { Group, Widget } from '@axonivy/process-editor-inscription-protocol';
-import { IvyIcons } from '@axonivy/ui-icons';
 import { describe, expect, test } from 'vitest';
-import { conditionOf, selectKeysOf, shownGroups } from './conditional-widgets';
+import { conditionOf, isChoiceScript, shownGroups } from './conditional-widgets';
 
 const script = (configKey: string): Widget => ({
   configKey,
@@ -21,7 +20,7 @@ const groups: Group[] = [
   { name: 'Other', widgets: [script('note')] }
 ];
 
-const shown = (decision?: string) => shownGroups(groups, selectKeysOf(groups), decision === undefined ? {} : { decision });
+const shown = (decision?: string) => shownGroups(groups, decision === undefined ? {} : { decision });
 const keysOf = (group?: Group) => group?.widgets.map(widget => ('configKey' in widget ? widget.configKey : 'label'));
 
 describe('conditional widgets', () => {
@@ -48,11 +47,13 @@ describe('conditional widgets', () => {
     expect(shown('m#a').map(group => group.name)).toEqual(['Decision', 'Input', 'Output', 'Other']);
     expect(shown('m#b').map(group => group.name)).toEqual(['Decision', 'Input', 'Other']);
     expect(shown().map(group => group.name)).toEqual(['Decision', 'Other']);
+    expect(shown('m#a').map(group => group.conditional)).toEqual([false, true, true, false]);
   });
 
-  test('the group of the multi-select shows a rule, a group of inputs or of outputs its direction', () => {
-    const groups = shown('m#a');
-    expect(groups.map(group => group.icon)).toEqual([IvyIcons.Rule, IvyIcons.Download, IvyIcons.Upload, undefined]);
-    expect(groups.map(group => group.conditional)).toEqual([false, true, true, false]);
+  test('the script fields of a choice go into the mapping table, other widgets stay', () => {
+    expect(isChoiceScript(script('decision[m#a].input.amount'))).toBe(true);
+    expect(isChoiceScript(script('note'))).toBe(false);
+    expect(isChoiceScript(help)).toBe(false);
+    expect(isChoiceScript(select)).toBe(false);
   });
 });

@@ -318,9 +318,7 @@
     },
     "program": {
       "configuration": {
-        "title": "構成",
-        "typeMismatchInput": "型が一致しません: {{field}} は {{found}} ですが、入力には {{required}} が必要です。",
-        "typeMismatchOutput": "型が一致しません: 結果は {{required}} ですが、{{field}} は {{found}} です。"
+        "title": "構成"
       },
       "error": {
         "seconds": "秒",

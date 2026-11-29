@@ -1,0 +1,88 @@
+:root {
+  --glsp-editor-background: #fafafa;
+  --glsp-editor-foreground: #202020;
+  --glsp-editor-selected: #0065ff;
+  --glsp-foreground: #616161;
+  --glsp-grid: #c9c9c9;
+  --glsp-node: #ffffff;
+  --glsp-border: #8d8d8d;
+  --glsp-lane-bg: #fafafa;
+  --glsp-lane-bg-fallback: rgba(255, 255, 255, 0.3);
+
+  --glsp-box-shadow:
+    0px 9px 27px rgba(0, 0, 0, 0.07), 0px 3.75998px 11.28px rgba(0, 0, 0, 0.0503198), 0px 2.01027px 6.0308px rgba(0, 0, 0, 0.0417275),
+    0px 1.12694px 3.38082px rgba(0, 0, 0, 0.035), 0px 0.598509px 1.79553px rgba(0, 0, 0, 0.0282725),
+    0px 0.249053px 0.747159px rgba(0, 0, 0, 0.0196802);
+
+  --glsp-tool-bg: #ffffff;
+  --glsp-tool-bar-bg: #ffffff;
+  --glsp-tool-button: #202020;
+  --glsp-tool-button-active-bg: #f5f5f5;
+  --glsp-tool-bar-button-active-bg: #f5f5f5;
+  --glsp-tool-border: #8d8d8d;
+  --glsp-tool-text: #202020;
+
+  --glsp-bar-menu-bg: #ffffff;
+  --glsp-bar-menu-header-bg: #f5f5f5;
+  --glsp-bar-menu-triangle: #ffffff;
+  --glsp-bar-menu-item: #565656;
+  --glsp-bar-menu-item-hover: #f5f5f5;
+  --glsp-bar-menu-label: #7a7a7a;
+
+  --glsp-multiselect-box-border: var(--glsp-editor-selected);
+
+  --glsp-issue-background: var(--glsp-editor-background);
+  --glsp-error-foreground: #ff796f;
+  --glsp-warning-foreground: #ff9f46;
+  --glsp-info-foreground: #75beff;
+
+  --glsp-breakpoint: #ff796f;
+  --glsp-breakpoint-condition: #48c46b;
+
+  --glsp-execution: #48c46b;
+  --glsp-execution-failed: #ff796f;
+  --glsp-execution-stopped: #cca700;
+
+  --glsp-activity-workflow-bg: rgb(206, 224, 253);
+  --glsp-activity-workflow: rgb(59, 130, 246);
+  --glsp-activity-interface-bg: rgb(195, 237, 223);
+  --glsp-activity-interface: rgb(59, 161, 127);
+  --glsp-activity-bpmn-bg: rgb(226, 214, 253);
+  --glsp-activity-bpmn: rgb(139, 92, 246);
+
+  --glsp-inline-label-background: #fafafa;
+}
+
+html body {
+  color-scheme: light;
+  background-color: var(--glsp-editor-background);
+}
+
+html[data-theme='dark'] body {
+  color-scheme: dark;
+
+  --glsp-editor-background: #3c3b3a;
+  --glsp-editor-foreground: #d4d4d4;
+  --glsp-foreground: #cccccc;
+  --glsp-grid: #5a5a5a;
+  --glsp-node: #202020;
+  --glsp-lane-bg: #161616;
+  --glsp-lane-bg-fallback: rgba(44, 44, 44, 0.5);
+
+  --glsp-tool-bg: #202020;
+  --glsp-tool-bar-bg: #2c2c2c;
+  --glsp-tool-button: #e5e5e5;
+  --glsp-tool-button-active-bg: #2c2c2c;
+  --glsp-tool-bar-button-active-bg: #202020;
+  --glsp-tool-text: #bababa;
+
+  --glsp-bar-menu-bg: #2c2c2c;
+  --glsp-bar-menu-header-bg: #202020;
+  --glsp-bar-menu-triangle: #2c2c2c;
+  --glsp-bar-menu-item: #bababa;
+  --glsp-bar-menu-item-hover: #202020;
+
+  --glsp-issue-background: var(--glsp-editor-background);
+
+  --glsp-inline-label-background: #3c3b3a;
+}

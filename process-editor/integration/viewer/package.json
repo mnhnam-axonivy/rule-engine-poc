@@ -1,0 +1,39 @@
+{
+  "private": true,
+  "name": "@axonivy/process-editor-viewer",
+  "version": "14.0.2-next",
+  "description": "Viewer browser-app for the Axon Ivy process editor",
+  "author": "Axon Ivy AG",
+  "homepage": "https://developer.axonivy.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/axonivy/process-editor"
+  },
+  "dependencies": {
+    "@axonivy/process-editor": "workspace:~",
+    "@axonivy/process-editor-protocol": "workspace:~",
+    "@axonivy/ui-components": "next-14.0.2",
+    "@axonivy/ui-icons": "next-14.0.2",
+    "@eclipse-glsp/client": "2.7.0",
+    "i18next": "^26.4.0",
+    "i18next-browser-languagedetector": "^8.2.1",
+    "inversify": "^6.2.2"
+  },
+  "devDependencies": {
+    "@axonivy/monaco-vite-plugin": "workspace:~",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vscode/codicons": "^0.0.45",
+    "reflect-metadata": "~0.2.2",
+    "vite": "^8.2.2"
+  },
+  "type": "module",
+  "scripts": {
+    "clean": "rimraf lib build/* tsconfig.tsbuildinfo",
+    "type": "tsc --noEmit",
+    "build": "tsc --build",
+    "package": "vite build",
+    "dev": "vite",
+    "serve": "vite preview"
+  }
+}

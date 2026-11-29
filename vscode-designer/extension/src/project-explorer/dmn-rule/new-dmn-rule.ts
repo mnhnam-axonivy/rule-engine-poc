@@ -36,7 +36,6 @@ const sameDirectory = (a: string, b: string) => {
   return normalize(a) === normalize(b);
 };
 
-/** @returns the projects that the project requires, directly or through the projects it requires, nearest first */
 const requiredProjects = (project: ProjectBean, projects: ProjectBean[]) => {
   const byId = new Map(projects.map(candidate => [candidate.id.id, candidate]));
   const required: ProjectBean[] = [];
@@ -57,10 +56,6 @@ const requiredProjects = (project: ProjectBean, projects: ProjectBean[]) => {
   return required;
 };
 
-/**
- * @returns the directory of the project and of the projects it requires, its own first: the data classes the rule can
- *          use, as the engine resolves them. Without an engine, the project alone.
- */
 const projectWithRequired = async (projectPath: string) => {
   try {
     const projects = (await IvyEngineManager.instance.projects(true)) ?? [];
@@ -77,7 +72,6 @@ const projectWithRequired = async (projectPath: string) => {
   }
 };
 
-/** @returns a .dmn file of that name in any folder of the projects: the Business Rule Task sees only one model of a name */
 const existingRule = async (projectDirs: string[], name: string) => {
   for (const dir of projectDirs) {
     const pattern = new RelativePattern(Uri.file(dir), `**/${name}${DMN_EXTENSION}`);

@@ -1,0 +1,10 @@
+node_modules
+
+report.xml
+eslint.xml
+**/test-results/*
+playwright-report
+bom*.json
+
+tsconfig.*tsbuildinfo
+integration/**/build/

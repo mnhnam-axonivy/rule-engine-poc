@@ -1,8 +1,3 @@
-/**
- * Generates a ready-to-edit DMN 1.5 model from fields, so the rule author only fills in rules: one input node per
- * input field, named like the field, and one decision with a decision table, a column per input and output and one
- * placeholder rule. The Business Rule Task maps each input and result to process data in its mask.
- */
 import { isAsciiLetterOrDigit, isDigit, isLetter } from './characters';
 import type { DmnType } from './dmn-type';
 
@@ -30,7 +25,6 @@ const MARGIN = 60;
 const DECISION_Y = 80;
 const INPUT_Y = 300;
 
-/** The result of the placeholder rule: a neutral value of each type. */
 const PLACEHOLDERS: Record<DmnType, string> = { string: '""', number: '0', boolean: 'false' };
 
 const FEEL_KEYWORDS = new Set([
@@ -56,7 +50,6 @@ const FEEL_KEYWORDS = new Set([
   'true'
 ]);
 
-/** A FEEL name starts with a letter or "_": a digit gets a "_" in front, any other character becomes "_". */
 const feelNameStart = (character: string) => {
   if (isLetter(character) || character === '_') {
     return character;
@@ -64,10 +57,8 @@ const feelNameStart = (character: string) => {
   return isDigit(character) ? `_${character}` : '_';
 };
 
-/** Behind its start a FEEL name has letters, digits and "_": any other character becomes "_". */
 const feelNamePart = (character: string) => (isLetter(character) || isDigit(character) || character === '_' ? character : '_');
 
-/** @returns a valid FEEL name for the field name: reserved words get a suffix, illegal characters are replaced */
 export const toFeelName = (fieldName: string) => {
   if (!fieldName.trim()) {
     return '_';
@@ -82,13 +73,11 @@ const decapitalize = (name: string) => name.substring(0, 1).toLowerCase() + name
 
 const isIdCharacter = (character: string) => isAsciiLetterOrDigit(character) || character === '_' || character === '-';
 
-/** An XML id of ASCII letters, digits, "_" and "-": every other character of the name becomes "_". */
 const xmlId = (kind: string, name: string) => {
   const idName = [...name].map(character => (isIdCharacter(character) ? character : '_')).join('');
   return kind ? `_${kind}_${idName}` : `_${idName}`;
 };
 
-/** @returns the wanted name, or the first of wanted2, wanted3 and so on that is not taken */
 const firstFreeName = (wanted: string, isTaken: (name: string) => boolean, separator = '') => {
   let name = wanted;
   for (let number = 2; isTaken(name); number++) {
@@ -97,10 +86,7 @@ const firstFreeName = (wanted: string, isTaken: (name: string) => boolean, separ
   return name;
 };
 
-/**
- * Stable XML ids, so generating the same model twice gives the same file. Names that become the same id, e.g. names
- * of letters outside of ASCII, get a number: every id of the file is unique.
- */
+/** Names that give the same id, e.g. of letters outside ASCII, get a number. */
 class Ids {
   private readonly byName = new Map<string, string>();
   private readonly taken = new Set<string>();
@@ -117,11 +103,7 @@ class Ids {
   }
 }
 
-/**
- * The name of the decision. With a single output it is named like the output field, which is then the name of its
- * result; with several outputs like the model, returning a structure with one entry per output field. It is never
- * named like an input, nor like an entry of its structure: the mask of the Business Rule Task needs them apart.
- */
+/** Never named like an input, nor like one of several outputs: the mask of the Business Rule Task needs them apart. */
 export const decisionName = (spec: DmnSpec) => {
   const [single] = spec.outputs;
   const name = spec.outputs.length === 1 && single ? single.name : toFeelName(decapitalize(spec.modelName));
@@ -155,7 +137,6 @@ export const normalizeSpec = (spec: DmnSpec): DmnSpec => {
   return { modelName, inputs, outputs, description: spec.description?.trim() || undefined };
 };
 
-/** The attributes of an XML element by name, written in this order. */
 type Attributes = Record<string, string | number | boolean>;
 
 class Xml {
@@ -203,12 +184,6 @@ class Xml {
   }
 }
 
-/**
- * What the parts of a file are written from: the model, its decision, and where the XML and its ids go.
- *
- * @param resultType the type of the result of the decision: the type of its single output, or the name of the
- *        structure of its outputs
- */
 type DmnFile = { xml: Xml; ids: Ids; spec: DmnSpec; decision: string; resultType: string };
 
 const writeDefinitions = ({ xml, ids, spec }: DmnFile) => {
@@ -229,7 +204,6 @@ const writeDefinitions = ({ xml, ids, spec }: DmnFile) => {
   }
 };
 
-/** With several outputs the decision gives a structure with one entry per output: the file defines its type. */
 const writeResultType = ({ xml, ids, spec, resultType }: DmnFile) => {
   if (spec.outputs.length < 2) {
     return;
@@ -264,12 +238,11 @@ const writeOutputColumn = ({ xml, ids, spec }: DmnFile, output: DmnField) => {
   if (spec.outputs.length > 1) {
     xml.empty('output', { id, name: output.name, typeRef: output.type });
   } else {
-    // a single output takes its type from the decision, a type reference here is flagged by the validator
+    // a single output gets its type from the decision: the validator flags a typeRef here
     xml.empty('output', { id, label: output.name });
   }
 };
 
-/** The one rule of a new table: it matches everything and gives a neutral value for every output. */
 const writePlaceholderRule = ({ xml, ids, spec }: DmnFile) => {
   xml.open('rule', { id: ids.of('rule', '1') });
   spec.inputs.forEach((_, index) => {
@@ -317,7 +290,6 @@ const writeShape = ({ xml, ids }: DmnFile, elementId: string, x: number, y: numb
   xml.close('dmndi:DMNShape');
 };
 
-/** The diagram: the decision on top, its inputs in a row below it, each with an edge to the decision. */
 const writeDiagram = (file: DmnFile) => {
   const { xml, ids, spec, decision } = file;
   const inputs = spec.inputs.length;

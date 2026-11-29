@@ -12,13 +12,12 @@ diff --git a/lib/inscription-view.js b/lib/inscription-view.js
 index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..ceaf6a4af3e54e3527284740df3fde5df8d762f1 100644
 --- a/lib/inscription-view.js
 +++ b/lib/inscription-view.js
-@@ -3949,6 +3949,119 @@ function oo() {
+@@ -3949,6 +3949,112 @@ function oo() {
  		icon: w.Configuration
  	};
  }
-+// A widget can belong to a choice of a multi-select of the same mask: its configKey is <selectKey>[<value>].<name>,
-+// e.g. decision[invoice-discount#discount].output.discountPercent. It is shown only while the first value chosen in
-+// the multi-select <selectKey> is <value>.
++// A widget keyed <selectKey>[<value>].<name> is shown only while the first value chosen in <selectKey> is <value>,
++// e.g. decision[invoice-discount#discount].output.discountPercent.
 +var rulesConditionOf = (widget) => {
 +	let key = typeof widget.configKey === "string" ? widget.configKey : "";
 +	// the value may hold brackets and dots itself, so it ends at the last "]." of the key
@@ -32,7 +31,6 @@ index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..ceaf6a4af3e54e3527284740df3fde5d
 +	let chosen = userConfig[condition.selectKey];
 +	return typeof chosen === "string" && chosen.split(",")[0].trim() === condition.value;
 +};
-+// The multi-selects that other widgets of the mask belong to, once per answer of the server.
 +var rulesSelectKeysCache = new WeakMap();
 +var rulesSelectKeysOf = (groups) => {
 +	let keys = rulesSelectKeysCache.get(groups);
@@ -42,8 +40,6 @@ index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..ceaf6a4af3e54e3527284740df3fde5d
 +	}
 +	return keys;
 +};
-+// The group of such a multi-select shows the icon of a rule, a group of input or of output fields the icon of their
-+// direction. Other groups keep their plain name.
 +var rulesGroupIcon = (group, selectKeys) => {
 +	if (group.widgets.some((widget) => selectKeys.has(widget.configKey))) return w.Rule;
 +	let names = group.widgets.map(rulesConditionOf).filter(Boolean).map((condition) => condition.name);
@@ -55,8 +51,7 @@ index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..ceaf6a4af3e54e3527284740df3fde5d
 +	className: "configuration-group-label",
 +	children: [A(jn, { icon: group.icon }), group.name]
 +}) : group.name;
-+// The process data a mapping field names, e.g. in.invoice.total, against the Ivy type its DMN type requires: a value
-+// of another kind is marked below the field. Calculations and types of other kinds are not judged.
++// Marks process data of another kind than its row requires; calculations and other kinds are not judged.
 +var rulesKinds = {
 +	number: ["Number", "Integer", "Long", "Double", "Float", "Short", "Byte", "BigDecimal", "BigInteger", "int", "long", "double", "float", "short", "byte"],
 +	text: ["String", "Character", "char"],
@@ -69,7 +64,6 @@ index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..ceaf6a4af3e54e3527284740df3fde5d
 +var rulesKindOf = (type) => Object.keys(rulesKinds).find((kind) => rulesKinds[kind].includes(rulesSimpleName(type)));
 +var rulesIsNameStart = (c) => c >= "a" && c <= "z" || c >= "A" && c <= "Z" || c === "_" || c === "$";
 +var rulesIsName = (name) => name !== "" && rulesIsNameStart(name[0]) && [...name].every((c) => rulesIsNameStart(c) || c >= "0" && c <= "9");
-+// The fields of a path of the process data, e.g. invoice and total of in.invoice.total; none for a calculation.
 +var rulesFieldsOf = (expression) => {
 +	let [variable, ...fields] = String(expression ?? "").trim().split(".");
 +	return variable === "in" && fields.every((field) => rulesIsName(field)) ? fields : [];
@@ -100,8 +94,7 @@ index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..ceaf6a4af3e54e3527284740df3fde5d
 +	let { elementContext: e } = I();
 +	return z("meta/scripting/in", { context: e, location: "userConfig" }, { variables: [], types: {} }).data;
 +};
-+// A mapping field of a choice: its name with the type below it, and the script field with a mismatch below it. Only
-+// these rows ask for the types of the process data. An output needs a field, so it offers only the attribute browser.
++// Only these rows ask for the types of the process data. A result needs a field: only the attribute browser.
 +var RulesMappingRow = ({ widget: e }) => {
 +	let { config: t, updateUserConfig: n } = ao(), { i18n: r } = O(), i = rulesUseIn();
 +	let output = e.configKey.includes("].output.");
@@ -132,7 +125,7 @@ index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..ceaf6a4af3e54e3527284740df3fde5d
  var so = () => {
  	let { t: e } = O(), { config: t } = ao(), { context: n } = I(), r = z("meta/program/editor", {
  		context: n,
-@@ -3962,14 +4075,19 @@ var so = () => {
+@@ -3962,14 +4068,19 @@ var so = () => {
  			message: "No configuration needed",
  			variant: "info"
  		})
@@ -156,7 +149,7 @@ index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..ceaf6a4af3e54e3527284740df3fde5d
  	}, e.name)) });
  }, co = ({ widget: e }) => {
  	let { config: t, updateUserConfig: n } = ao();
-@@ -3988,6 +4106,7 @@ var so = () => {
+@@ -3988,6 +4099,7 @@ var so = () => {
  		});
  	}
  	if (uo(e)) {

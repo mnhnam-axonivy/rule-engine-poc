@@ -1,16 +1,10 @@
 <#
 .SYNOPSIS
-  Builds vscode-designer, the Axon Ivy Designer extension for VS Code with the changes of this repo, packages it into
-  target\vscode-designer-14-<version>.vsix and installs it in VS Code. Then it waits: type "build" to do it again,
-  or "install" to install the last package again.
+  Builds vscode-designer into target\*.vsix and installs it in VS Code, then waits for "build" or "install".
 
 .DESCRIPTION
-  VS Code uses the installed version after "Developer: Reload Window". Without the command line "code", install the
-  package with "Extensions: Install from VSIX..." in VS Code.
-
-  The extension needs Node.js 24.11 or newer and pnpm 12.20.0. If the Node.js on the PATH is older, or has no npm
-  next to it, a portable Node.js is downloaded once into vscode-designer\.tools, where pnpm is installed too. Nothing
-  is installed on the system, and the PATH changes only while this script runs.
+  Needs Node.js 24.11+ and pnpm 12.20.0. If the Node.js on the PATH does not fit, a portable one is downloaded into
+  vscode-designer\.tools; nothing is installed on the system.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\package-vscode-extension.ps1
@@ -32,8 +26,7 @@ $target = Join-Path $PSScriptRoot 'target'
 
 function Invoke-Native {
   param([string]$File, [string[]]$Arguments)
-  # pnpm writes warnings to stderr: they must not stop the script, only the exit code counts. The output goes to
-  # the console, not to the pipeline, where it would become the return value of the calling function.
+  # pnpm writes warnings to stderr: only the exit code counts. Out-Host keeps the output out of the return value.
   $ErrorActionPreference = 'Continue'
   & $File @Arguments | Out-Host
   if ($LASTEXITCODE -ne 0) {
@@ -89,8 +82,7 @@ function Resolve-Pnpm {
     Invoke-Native (Join-Path $NodeDirectory 'npm.cmd') @(
       'install', '--no-audit', '--no-fund', '--ignore-scripts', '--prefix', $prefix, "pnpm@$PnpmVersion")
   }
-  # Without its install script, pnpm keeps a placeholder that npm's pnpm.cmd cannot start from cmd or PowerShell.
-  # This pnpm.cmd starts pnpm through Node.js instead. The build scripts call pnpm too, so it goes on the PATH.
+  # installed without its scripts, pnpm cannot be started by npm's pnpm.cmd: this one starts it through Node.js
   $bin = Join-Path $tools 'bin'
   New-Item -ItemType Directory -Force $bin | Out-Null
   $pnpm = Join-Path $bin 'pnpm.cmd'
@@ -180,7 +172,6 @@ while ($command -eq 'build' -or $command -eq 'install') {
       Write-Host 'There is no package yet: type "build".'
     }
   } catch {
-    # a failure does not end the script: fix the cause and build or install again
     Write-Host "Failed: $($_.Exception.Message)" -ForegroundColor Red
   }
   Write-Host ''

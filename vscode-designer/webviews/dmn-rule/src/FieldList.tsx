@@ -22,7 +22,7 @@ const MAX_RESULTS = 50;
 
 const label = (field: RuleField) => `${field.dataClass}.${field.name}`;
 
-/** The text a search looks in, built once per field: the search runs for every field on every keystroke. */
+// built once per field: the search runs for every field on every keystroke
 const searchTexts = new WeakMap<RuleField, string>();
 const searchText = (field: RuleField) => {
   let text = searchTexts.get(field);
@@ -33,7 +33,6 @@ const searchText = (field: RuleField) => {
   return text;
 };
 
-/** Every word of the search matches the field, its data class, its type, its namespace or its project. */
 const matches = (field: RuleField, query: string) => {
   const text = searchText(field);
   // two blanks in a row give an empty word, which is in every text
@@ -53,7 +52,6 @@ type FieldSearchProps = {
 
 const FieldSearch = ({ fields, taken, value, onChange, autoFocus }: FieldSearchProps) => {
   const { t } = useTranslation();
-  // a field chosen in another row is not offered again
   const items = useMemo(() => fields.filter(field => field.id === value?.id || !taken.has(field.id)), [fields, taken, value]);
   return (
     <ComboboxRoot<RuleField>

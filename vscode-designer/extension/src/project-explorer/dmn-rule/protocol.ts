@@ -1,7 +1,7 @@
 import type { NotificationType, RequestType } from 'vscode-messenger-common';
 import type { RuleField } from './dataclass-fields';
 
-/** The messages between the extension and the webview of a new DMN rule, see webviews/dmn-rule/src/protocol.ts */
+// keep in sync with webviews/dmn-rule/src/protocol.ts
 export type DmnRuleInit = { model: string; fields: RuleField[] };
 export type DmnRuleSelection = { inputs: string[]; outputs: string[] };
 export type DmnRuleApplyResult = { error?: string };

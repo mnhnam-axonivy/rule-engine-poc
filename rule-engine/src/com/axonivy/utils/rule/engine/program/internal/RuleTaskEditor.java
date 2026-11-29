@@ -21,18 +21,15 @@ import ch.ivyteam.ivy.process.program.ui.select.SelectItem;
  * results fill.
  * <p>The inscription API builds the mask without the configuration of the element, so the groups Input and Output
  * hold the fields of every choice of the dropdown. Their keys name the choice they belong to (see {@link Conf}): the
- * inscription view of the Designer shows the fields of the first selected decision only, each as a row with the name,
- * the type below it and the script field beside them. The field requires the Ivy type of the DMN type: the Designer
- * marks process data of another type.</p>
+ * inscription view of the Designer shows the fields of the first selected decision only, as a mapping table.</p>
  * <p>The types are a text, a number and a truth value, see {@link DmnType}. An input or a result of another type says
- * so below its name, and its decision in the dropdown: the Business Rule Task does not evaluate it.</p>
+ * so in its tooltip, and its decision in the dropdown: the Business Rule Task does not evaluate it.</p>
  */
 public class RuleTaskEditor {
 
-  /** The inscription view of the Designer shows the icon of each group: a rule, data going in, results going out. */
-  public static final String DECISION_GROUP = "Decision";
-  public static final String INPUT_GROUP = "Input";
-  public static final String OUTPUT_GROUP = "Output";
+  public static final String DECISION_GROUP = "📋 Decision";
+  public static final String INPUT_GROUP = "📥 Input";
+  public static final String OUTPUT_GROUP = "📤 Output";
   public static final String DECISION_HELP = String.join("\n",
       "A decision of a .dmn file of this project.",
       "New file: Axon Ivy > New > DMN Rule in the menu of the project.");
@@ -42,7 +39,7 @@ public class RuleTaskEditor {
   public static final String OUTPUT_HELP = String.join("\n",
       "The field each result fills, e.g. in.order.discount: a field, not a calculation.",
       "Empty: the result is not written.");
-  /** Below the name of an input or a result of a type that is not supported, behind its type. */
+  /** In the tooltip of an input or a result of a type that is not supported, behind its type. */
   public static final String NOT_SUPPORTED = "not supported: use " + DmnType.DMN_NAMES;
   private static final String NO_TYPE = "no type";
 
@@ -54,8 +51,8 @@ public class RuleTaskEditor {
   }
 
   /**
-   * A mapping field of the mask: the name of an input or result, its type shown below the name, and the Ivy type the
-   * field requires, if the DMN type has one.
+   * A mapping field of the mask: the name of an input or result, its type as tooltip, and the Ivy type the field
+   * requires, if the DMN type has one.
    */
   private record Row(String key, String name, String help, Class<?> ivyType) {
 
@@ -117,7 +114,7 @@ public class RuleTaskEditor {
     group.create();
   }
 
-  /** A field named like the input or result; its type is the help, which the Designer shows below the name. */
+  /** A field named like the input or result; its type is the help, the tooltip of its row in the mapping table. */
   private static ProgramWidget field(ProgramUiBuilder ui, Row row) {
     var field = ui.scriptField(row.key()).label(row.name());
     if (row.help() != null) {
@@ -129,7 +126,7 @@ public class RuleTaskEditor {
     return field.create();
   }
 
-  /** @return the type as a row shows it below the name: a type that is not supported says so, also no type at all */
+  /** @return the type as the tooltip of a row shows it: a type that is not supported says so, also no type at all */
   private static String typeHelp(String type) {
     if (DmnType.ofDmn(type).isPresent()) {
       return type;

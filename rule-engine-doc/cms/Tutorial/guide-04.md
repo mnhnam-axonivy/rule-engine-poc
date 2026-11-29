@@ -66,7 +66,7 @@ Output  discountReason   ──► in.invoice.discountReason
 2. **An input reads a field or a calculation.** `in.invoice.orderAmount` reads that field; `in.invoice.lines.size()` is evaluated by IvyScript. A field that is not set, or whose parent object is not set, is sent as `null`.
 3. **Every input needs process data.** An input without it stops the element with `rule:engine:mapping`, and the model is not evaluated. See *What happens when an input has no process data?* below.
 4. **A result fills a field.** A decision with several output columns, like `discount`, gives one row per column; a decision with one output gives one row. The row needs a field, not a calculation. A result without a field is not written, and the Runtime Log says so when no result of the decision is written.
-5. **The types have to fit.** The mask marks a field whose type does not fit the input or result below its row, for example a number field for a text input. At run time such an input stops the element with `rule:engine:mapping`.
+5. **The types have to fit.** The empty expression of a row shows the type it needs. A field of another type, for example a number field for a text input, stops the element at run time with `rule:engine:mapping`.
 
 An element saved before the mask had a mapping maps nothing: it still finds its fields by name, as it did then, and the Runtime Log says so. Map its inputs and results to end that.
 

@@ -76,7 +76,7 @@ Field names that are words of the FEEL language, such as `in` or `function`, get
 
 ## Map it in the Business Rule Task
 
-Select `invoice-approver › approver` in the dropdown **DMN decision** of the second Business Rule Task. Its groups **Input** and **Output** show one row per input and result, with the type below the name:
+Select `invoice-approver › approver` in the dropdown **DMN decision** of the second Business Rule Task. Its groups **Input** and **Output** show a mapping table with a row per input and result; the tooltip of a row is its type:
 
 | Group | Row | Process data |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Select `invoice-approver › approver` in the dropdown **DMN decision** of the s
 | Input | discountPercent (number) | `in.invoice.discountPercent` |
 | Output | approver (string) | `in.invoice.approver` |
 
-A field of another type is marked below its row, for example a `String` field for the number `total`.
+A field of another type, for example a `String` field for the number `total`, stops the element at run time.
 
 ---
 

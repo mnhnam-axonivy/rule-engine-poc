@@ -298,7 +298,7 @@ class TestProjectDmn {
     assertThat(ui.fieldLabels).as("only the inputs the decision needs")
         .doesNotContainKey(Conf.inputKey(dueDate, "amount"));
     assertThat(ui.fields).as("each field once").doesNotHaveDuplicates();
-    assertThat(ui.fieldHelps).as("its type, shown below the name; a type that is not supported says so")
+    assertThat(ui.fieldHelps).as("its type, the tooltip of its row; a type that is not supported says so")
         .containsEntry(Conf.inputKey(dueDate, "invoiceDate"), "date · " + RuleTaskEditor.NOT_SUPPORTED)
         .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), "boolean")
         .containsEntry(Conf.outputKey(allOfApproval, "approval", "fourEyes"), "boolean · approval");

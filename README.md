@@ -206,11 +206,10 @@ Build the Portal with `mvn install -f portal-components` and `mvn verify -f port
   multi-select widget, the first selected entry is used.
 - **New DMN Rule**: a `.dmn` file is created in the menu of a project, Axon Ivy > New > DMN Rule of the VS Code
   extension in `vscode-designer/`. The Business Rule Task only selects decisions of existing files.
-- **The mask needs the patched inscription view**: the inscription API builds the mask without the configuration of
-  the element, so its groups Input and Output hold the mapping fields of every decision of the project. The
-  inscription view of the extension in `vscode-designer/` shows those of the first selected decision only, and marks
-  process data of another type. The released Designer shows all of them. The patch is a stopgap until the inscription
-  API of Core can show a widget for one value of a select.
+- **The mask needs the inscription view of this repo**: the inscription API builds the mask without the configuration
+  of the element, so its groups Input and Output hold the mapping fields of every decision of the project. The
+  inscription view in `process-editor/`, which the extension in `vscode-designer/` is built with, shows those of the
+  first selected decision only, as a mapping table. The released Designer shows all of them.
 - **Explicit mapping**: each input of the decision reads the process data chosen for it, a field or a calculation;
   each result fills the field chosen for it. An input without process data stops the element, a result without a
   field is not written. An element that maps nothing of its decision, e.g. one saved before the mask had a mapping,

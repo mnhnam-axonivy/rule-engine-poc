@@ -91,8 +91,7 @@ REST client `ruleEngine` in `rest-clients.yaml`.
 | Input | One per input the decision needs | The process data the input reads: a field like `in.invoice.orderAmount`, or a calculation like `in.total * 2`. Every input needs one. |
 | Output | One per result | The field the result fills, like `in.invoice.discountPercent`: a field, not a calculation. A result without a field is not written. With several output columns, each column is a row. |
 
-The mask shows the rows of the first selected decision and marks process data whose type does not fit the input or
-result. That needs the inscription view of the VS Code extension in `vscode-designer` of this repository: the
+The mask shows the rows of the first selected decision, as a mapping table. That needs the inscription view of the VS Code extension in `vscode-designer` of this repository: the
 inscription API builds the mask without the configuration of the element, so the released Designer shows the rows of
 every decision of the project.
 
@@ -115,7 +114,7 @@ or a result without a type, or with the type `Any`, is refused too.
 | Where | What is checked |
 | --- | --- |
 | New DMN Rule | The panel lists every field; a field of another type is marked *(unsupported type)* and cannot be chosen. |
-| The mask of the Business Rule Task | An input or a result of another type says *not supported* below its name, and so does its decision in the dropdown. |
+| The mask of the Business Rule Task | An input or a result of another type says *not supported* in its tooltip, and so does its decision in the dropdown. |
 | A run of the Business Rule Task | A model with an input or a result of another type is not stored (`rule:engine:dmn`, code `UNSUPPORTED_TYPE`). Process data of another type, a field of another type, and process data that is a text where the model declares a number raise `rule:engine:mapping`. |
 | The Portal and the editor | **Check** reports the types that are not supported; such a model is not saved and not activated. |
 

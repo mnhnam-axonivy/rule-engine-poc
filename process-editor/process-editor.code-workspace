@@ -1,0 +1,90 @@
+{
+  "folders": [
+    {
+      "name": "root",
+      "path": "."
+    },
+    {
+      "name": "packages/process-protocol",
+      "path": "./packages/protocol"
+    },
+    {
+      "name": "packages/process-editor",
+      "path": "./packages/editor"
+    },
+    {
+      "name": "packages/process-inscription",
+      "path": "./packages/inscription"
+    },
+    {
+      "name": "packages/inscription-protocol",
+      "path": "./packages/inscription-protocol"
+    },
+    {
+      "name": "packages/inscription-core",
+      "path": "./packages/inscription-core"
+    },
+    {
+      "name": "packages/inscription-view",
+      "path": "./packages/inscription-view"
+    },
+    {
+      "name": "integration/standalone",
+      "path": "./integration/standalone"
+    },
+    {
+      "name": "integration/viewer",
+      "path": "./integration/viewer"
+    },
+    {
+      "name": "integration/inscription",
+      "path": "./integration/inscription"
+    },
+    {
+      "name": "integration/monaco-vite-plugin",
+      "path": "./integration/monaco-vite-plugin"
+    },
+    {
+      "name": "playwright",
+      "path": "./playwright"
+    }
+  ],
+  "settings": {
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.fixAll.eslint": "explicit",
+      "source.organizeImports": "always"
+    },
+    "search.exclude": {
+      "**/node_modules": true,
+      "**/lib": true
+    },
+    "task.autoDetect": "off",
+    "typescript.tsdk": "node_modules/typescript/lib",
+    "editor.insertSpaces": true,
+    "[css]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "[javascript]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "[javascriptreact]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "[json]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "[markdown]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "[typescript]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "[typescriptreact]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "[yaml]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    }
+  }
+}

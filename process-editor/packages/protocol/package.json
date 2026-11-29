@@ -1,0 +1,35 @@
+{
+  "name": "@axonivy/process-editor-protocol",
+  "version": "14.0.2-next",
+  "description": "GLSP sprotty diagrams for the Axon Ivy Processes",
+  "license": "(EPL-2.0 OR GPL-2.0 WITH Classpath-exception-2.0)",
+  "author": "Axon Ivy AG",
+  "homepage": "https://developer.axonivy.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/axonivy/process-editor"
+  },
+  "keywords": [
+    "glsp",
+    "diagram",
+    "axonivy",
+    "ivyteam",
+    "process",
+    "bpmn"
+  ],
+  "dependencies": {
+    "@eclipse-glsp/protocol": "2.7.0"
+  },
+  "scripts": {
+    "clean": "rimraf lib tsconfig.tsbuildinfo",
+    "build": "tsc --build",
+    "type": "tsc --noEmit"
+  },
+  "files": [
+    "lib",
+    "src"
+  ],
+  "type": "module",
+  "types": "lib/index",
+  "module": "lib/index"
+}

@@ -1,0 +1,18 @@
+{
+  "extends": "@axonivy/ts-config/package",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib",
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "types": ["vite/client"]
+  },
+  "include": ["src"],
+  "references": [
+    { "path": "../protocol/tsconfig.json" },
+    { "path": "../editor/tsconfig.build.json" },
+    { "path": "../inscription-protocol/tsconfig.json" },
+    { "path": "../inscription-core/tsconfig.json" },
+    { "path": "../inscription-view/tsconfig.production.json" }
+  ]
+}

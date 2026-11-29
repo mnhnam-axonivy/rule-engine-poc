@@ -1,5 +1,5 @@
 import { isAsciiLetterOrDigit } from './characters';
-import { DmnTypes, generateDmn } from './dmn-generator';
+import { generateDmn } from './dmn-generator';
 
 export const DMN_FOLDER = 'dmn';
 export const DMN_EXTENSION = '.dmn';
@@ -24,7 +24,7 @@ export const isValidDmnRuleName = (name: string) => {
 export const dmnRuleTemplate = (model: string) =>
   generateDmn({
     modelName: model,
-    inputs: [{ name: 'input', type: DmnTypes.STRING }],
-    outputs: [{ name: 'output', type: DmnTypes.STRING }],
+    inputs: [{ name: 'input', type: 'string' }],
+    outputs: [{ name: 'output', type: 'string' }],
     description: 'Rename the input and the output, add your rules, then map them to process data in the Business Rule Task.'
   });

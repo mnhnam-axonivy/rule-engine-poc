@@ -8,6 +8,7 @@ export type RuleField = {
   namespace: string;
   project: string;
   type: string;
+  supported: boolean;
 };
 
 export type DmnRuleInit = { model: string; fields: RuleField[] };

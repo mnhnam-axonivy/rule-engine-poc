@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { expect, test } from 'vitest';
-import { type DataClass, parseDataClass, readDataClasses, ruleFields, typeNames } from './dataclass-fields';
+import { type DataClass, parseDataClass, readDataClasses, ruleFields } from './dataclass-fields';
 
 test('parseDataClass: a field without a type is a String, a file without a simple name is no data class', () => {
   const json = JSON.stringify({
@@ -24,24 +24,29 @@ test('parseDataClass: a field without a type is a String, a file without a simpl
   expect(parseDataClass('{"fields": []}', '/work/demo')).toBeUndefined();
 });
 
-test('ruleFields: every field of every data class, with its id and its declared type without packages', () => {
-  const address: DataClass = {
-    qualifiedName: 'com.acme.Address',
-    simpleName: 'Address',
+test('ruleFields: every field with its id and its type without packages; only a text, a number and a truth value are supported', () => {
+  const order: DataClass = {
+    qualifiedName: 'com.acme.Order',
+    simpleName: 'Order',
     namespace: 'com.acme',
     project: 'demo',
     projectDir: '/work/demo',
     fields: [
-      { name: 'city', type: 'String' },
-      { name: 'neighbours', type: 'java.util.List<com.acme.Address>' }
+      { name: 'customer', type: 'String' },
+      { name: 'amount', type: 'java.math.BigDecimal' },
+      { name: 'express', type: 'Boolean' },
+      { name: 'orderDate', type: 'Date' },
+      { name: 'lines', type: 'java.util.List<com.acme.Line>' }
     ]
   };
-  const field = { dataClass: 'Address', namespace: 'com.acme', project: 'demo' };
-  expect(ruleFields([address])).toEqual([
-    { ...field, id: 'demo:com.acme.Address.city', name: 'city', type: 'String' },
-    { ...field, id: 'demo:com.acme.Address.neighbours', name: 'neighbours', type: 'List<Address>' }
+  const field = { dataClass: 'Order', namespace: 'com.acme', project: 'demo' };
+  expect(ruleFields([order])).toEqual([
+    { ...field, id: 'demo:com.acme.Order.customer', name: 'customer', type: 'String', supported: true },
+    { ...field, id: 'demo:com.acme.Order.amount', name: 'amount', type: 'BigDecimal', supported: true },
+    { ...field, id: 'demo:com.acme.Order.express', name: 'express', type: 'Boolean', supported: true },
+    { ...field, id: 'demo:com.acme.Order.orderDate', name: 'orderDate', type: 'Date', supported: false },
+    { ...field, id: 'demo:com.acme.Order.lines', name: 'lines', type: 'List<Line>', supported: false }
   ]);
-  expect(typeNames('java.util.List<com.acme.Address>')).toEqual(['java.util.List', 'com.acme.Address']);
 });
 
 test('readDataClasses: a data class that cannot be read is reported, a project without data classes is not', async () => {

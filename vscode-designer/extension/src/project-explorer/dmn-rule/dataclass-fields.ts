@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { isAsciiLetterOrDigit } from './characters';
+import { dmnTypeOf } from './dmn-type';
 
 export type DataClassField = { name: string; type: string };
 
@@ -13,7 +14,11 @@ export type DataClass = {
   fields: DataClassField[];
 };
 
-/** A field of a data class that can become an input or an output of a DMN rule. */
+/**
+ * A field of a data class in the field list of a new DMN rule.
+ *
+ * @param supported whether it can become an input or an output: its type is a text, a number or a truth value
+ */
 export type RuleField = {
   id: string;
   name: string;
@@ -21,6 +26,7 @@ export type RuleField = {
   namespace: string;
   project: string;
   type: string;
+  supported: boolean;
 };
 
 /** Reports a file that cannot be read, e.g. to the log of the extension. */
@@ -30,7 +36,7 @@ const DATACLASS_FOLDER = 'dataclass';
 const DATACLASS_EXTENSION = '.d.json';
 const DEFAULT_TYPE = 'String';
 
-export const simpleNameOf = (qualifiedName: string) => qualifiedName.substring(qualifiedName.lastIndexOf('.') + 1);
+const simpleNameOf = (qualifiedName: string) => qualifiedName.substring(qualifiedName.lastIndexOf('.') + 1);
 
 const isTypeNameCharacter = (character: string) =>
   isAsciiLetterOrDigit(character) || character === '_' || character === '$' || character === '.';
@@ -55,20 +61,14 @@ const typeParts = (declared: string) => {
   return parts;
 };
 
-/** @returns the names of the types a declared type refers to, e.g. List and com.acme.Address for List<com.acme.Address> */
-export const typeNames = (declared: string) =>
-  typeParts(declared)
-    .filter(part => part.isName)
-    .map(part => part.text);
-
 /** @returns the declared type without packages, e.g. List<Address> for List<com.acme.Address> */
-export const displayType = (type: string) =>
+const displayType = (type: string) =>
   typeParts(type)
     .map(part => (part.isName ? simpleNameOf(part.text) : part.text))
     .join('');
 
 /** @returns the files with that extension in the folder and its subfolders; none if the folder does not exist */
-export const listFiles = async (dir: string, extension: string, reportProblem?: ReportProblem) => {
+const listFiles = async (dir: string, extension: string, reportProblem?: ReportProblem) => {
   try {
     const files = await fs.promises.readdir(dir, { recursive: true });
     return files.filter(file => file.endsWith(extension)).map(file => path.join(dir, file));
@@ -121,6 +121,7 @@ export const readDataClasses = async (projectDirs: string[], reportProblem?: Rep
 /** The id of a field in the field list: the webview sends it back for a chosen field. */
 export const fieldId = (dataClass: DataClass, field: DataClassField) => `${dataClass.project}:${dataClass.qualifiedName}.${field.name}`;
 
+/** @returns every field of the data classes. A field of a type that is not supported is listed, but cannot be chosen. */
 export const ruleFields = (dataClasses: DataClass[]): RuleField[] =>
   dataClasses.flatMap(dataClass =>
     dataClass.fields.map(field => ({
@@ -129,6 +130,7 @@ export const ruleFields = (dataClasses: DataClass[]): RuleField[] =>
       dataClass: dataClass.simpleName,
       namespace: dataClass.namespace,
       project: dataClass.project,
-      type: displayType(field.type)
+      type: displayType(field.type),
+      supported: dmnTypeOf(field.type) !== undefined
     }))
   );

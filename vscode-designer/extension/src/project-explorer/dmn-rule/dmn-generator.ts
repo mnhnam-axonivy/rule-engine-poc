@@ -4,12 +4,7 @@
  * placeholder rule. The Business Rule Task maps each input and result to process data in its mask.
  */
 import { isAsciiLetterOrDigit, isDigit, isLetter } from './characters';
-
-export type DmnType =
-  | { kind: 'simple'; feelName: string }
-  | { kind: 'enumeration'; name: string; values: string[] }
-  | { kind: 'structure'; name: string; fields: DmnField[] }
-  | { kind: 'collection'; element: DmnType };
+import type { DmnType } from './dmn-type';
 
 export type DmnField = { name: string; type: DmnType };
 
@@ -20,20 +15,6 @@ export type DmnSpec = {
   description?: string;
 };
 
-const simple = (feelName: string): DmnType => ({ kind: 'simple', feelName });
-
-export const DmnTypes = {
-  STRING: simple('string'),
-  NUMBER: simple('number'),
-  BOOLEAN: simple('boolean'),
-  DATE: simple('date'),
-  TIME: simple('time'),
-  DATE_TIME: simple('date and time'),
-  DAYS_TIME_DURATION: simple('days and time duration'),
-  YEARS_MONTHS_DURATION: simple('years and months duration'),
-  ANY: simple('Any')
-};
-
 const DMN_NAMESPACE = 'https://www.omg.org/spec/DMN/20230324/MODEL/';
 const FEEL_NAMESPACE = 'https://www.omg.org/spec/DMN/20230324/FEEL/';
 const DMNDI_NAMESPACE = 'https://www.omg.org/spec/DMN/20230324/DMNDI/';
@@ -42,14 +23,15 @@ const DI_NAMESPACE = 'http://www.omg.org/spec/DMN/20180521/DI/';
 const MODEL_NAMESPACE_PREFIX = 'https://axonivy.com/dmn/';
 const EXPORTER = 'Axon Ivy Designer';
 
-/** How deep a nested data class is unfolded into columns of the decision table. */
-const MAX_COLUMN_DEPTH = 3;
 const NODE_WIDTH = 160;
 const NODE_HEIGHT = 80;
 const NODE_GAP = 40;
 const MARGIN = 60;
 const DECISION_Y = 80;
 const INPUT_Y = 300;
+
+/** The result of the placeholder rule: a neutral value of each type. */
+const PLACEHOLDERS: Record<DmnType, string> = { string: '""', number: '0', boolean: 'false' };
 
 const FEEL_KEYWORDS = new Set([
   'and',
@@ -107,7 +89,7 @@ const xmlId = (kind: string, name: string) => {
 };
 
 /** @returns the wanted name, or the first of wanted2, wanted3 and so on that is not taken */
-export const firstFreeName = (wanted: string, isTaken: (name: string) => boolean, separator = '') => {
+const firstFreeName = (wanted: string, isTaken: (name: string) => boolean, separator = '') => {
   let name = wanted;
   for (let number = 2; isTaken(name); number++) {
     name = `${wanted}${separator}${number}`;
@@ -134,9 +116,6 @@ class Ids {
     return id;
   }
 }
-
-/** @returns the value as a FEEL string: in quotes, with its own quotes and backslashes escaped */
-const quote = (value: string) => `"${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
 
 /**
  * The name of the decision. With a single output it is named like the output field, which is then the name of its
@@ -224,147 +203,13 @@ class Xml {
   }
 }
 
-/** The item definitions of the model: enums, structures and lists that inputs and outputs refer to. */
-class TypeDefinitions {
-  private readonly definitions = new Map<string, DmnType>();
-
-  ref(type: DmnType): string {
-    switch (type.kind) {
-      case 'simple':
-        return type.feelName;
-      case 'enumeration':
-      case 'structure':
-        return type.name;
-      case 'collection':
-        return this.listName(type.element);
-    }
-  }
-
-  private listName(element: DmnType) {
-    const name =
-      element.kind === 'simple'
-        ? `t${element.feelName.split(' ').map(capitalize).join('')}` // "date and time" becomes tDateAndTimeList
-        : this.ref(element);
-    return `${name}List`;
-  }
-
-  /** Registers the type and everything it is built from. Parts first, so the file reads top-down. */
-  register(type: DmnType) {
-    if (type.kind === 'structure') {
-      type.fields.forEach(field => this.register(field.type));
-      this.add(type.name, type);
-    } else if (type.kind === 'enumeration') {
-      this.add(type.name, type);
-    } else if (type.kind === 'collection') {
-      this.register(type.element);
-      this.add(this.listName(type.element), type);
-    }
-  }
-
-  freeName(wanted: string) {
-    return firstFreeName(wanted, name => this.definitions.has(name));
-  }
-
-  write(xml: Xml, ids: Ids) {
-    this.definitions.forEach((type, name) => {
-      if (type.kind === 'enumeration') {
-        xml.open('itemDefinition', { id: ids.of('type', name), name, isCollection: false });
-        xml.text('typeRef', 'string');
-        if (type.values.length > 0) {
-          xml.open('allowedValues', { id: ids.of('type_values', name) });
-          // null stays allowed: a field that is not set must not fail the decision
-          xml.text('text', `${type.values.map(quote).join(', ')}, null`);
-          xml.close('allowedValues');
-        }
-        xml.close('itemDefinition');
-      } else if (type.kind === 'collection') {
-        xml.open('itemDefinition', { id: ids.of('type', name), name, isCollection: true });
-        xml.text('typeRef', this.ref(type.element));
-        xml.close('itemDefinition');
-      } else if (type.kind === 'structure') {
-        xml.open('itemDefinition', { id: ids.of('type', name), name, isCollection: false });
-        for (const field of type.fields) {
-          const component = toFeelName(field.name);
-          const isList = field.type.kind === 'collection';
-          const componentType = field.type.kind === 'collection' ? field.type.element : field.type;
-          xml.open('itemComponent', { id: ids.of('type', `${name}_${component}`), name: component, isCollection: isList });
-          xml.text('typeRef', this.ref(componentType));
-          xml.close('itemComponent');
-        }
-        xml.close('itemDefinition');
-      }
-    });
-  }
-
-  private add(name: string, type: DmnType) {
-    if (!this.definitions.has(name)) {
-      this.definitions.set(name, type);
-    }
-  }
-}
-
-type Column = { expression: string; typeRef?: string };
-
-const unfold = (path: string, fields: DmnField[], depth: number, types: TypeDefinitions, result: Column[]) => {
-  for (const field of fields) {
-    const fieldPath = `${path}.${toFeelName(field.name)}`;
-    if (field.type.kind === 'structure') {
-      if (depth < MAX_COLUMN_DEPTH) {
-        unfold(fieldPath, field.type.fields, depth + 1, types, result);
-      }
-    } else if (field.type.kind !== 'collection') {
-      result.push({ expression: fieldPath, typeRef: types.ref(field.type) });
-    }
-  }
-};
-
 /**
- * The columns of an input field: simple values and lists are one column,
- * a nested data class is unfolded into one column per simple field.
+ * What the parts of a file are written from: the model, its decision, and where the XML and its ids go.
+ *
+ * @param resultType the type of the result of the decision: the type of its single output, or the name of the
+ *        structure of its outputs
  */
-const columnsOf = (input: DmnField, types: TypeDefinitions): Column[] => {
-  if (input.type.kind !== 'structure') {
-    return [{ expression: input.name, typeRef: types.ref(input.type) }];
-  }
-  const result: Column[] = [];
-  unfold(input.name, input.type.fields, 1, types, result);
-  return result.length > 0 ? result : [{ expression: input.name }];
-};
-
-/** @returns the result of the placeholder rule: a neutral value that is valid for the type */
-const placeholderOf = (type: DmnType) => {
-  if (type.kind === 'enumeration') {
-    const [first] = type.values;
-    if (first !== undefined) {
-      return quote(first);
-    }
-  }
-  if (type.kind === 'simple') {
-    switch (type.feelName) {
-      case 'number':
-        return '0';
-      case 'string':
-        return '""';
-      case 'boolean':
-        return 'false';
-    }
-  }
-  return 'null';
-};
-
-/** @returns the type of the result of the decision: the type of its single output, or a structure of its outputs */
-const decisionType = (spec: DmnSpec, decision: string, types: TypeDefinitions) => {
-  const [single] = spec.outputs;
-  if (spec.outputs.length === 1 && single) {
-    return types.ref(single.type);
-  }
-  const result: DmnType = { kind: 'structure', name: types.freeName(`t${capitalize(decision)}`), fields: spec.outputs };
-  types.register(result);
-  return result.name;
-};
-
-/** What the parts of a file are written from: the model, its decision, and where the XML and its ids go. */
-type DmnFile = { xml: Xml; ids: Ids; types: TypeDefinitions; spec: DmnSpec; decision: string; resultType: string };
+type DmnFile = { xml: Xml; ids: Ids; spec: DmnSpec; decision: string; resultType: string };
 
 const writeDefinitions = ({ xml, ids, spec }: DmnFile) => {
   xml.open('definitions', {
@@ -384,30 +229,40 @@ const writeDefinitions = ({ xml, ids, spec }: DmnFile) => {
   }
 };
 
-const writeInputs = ({ xml, ids, types, spec }: DmnFile) => {
+/** With several outputs the decision gives a structure with one entry per output: the file defines its type. */
+const writeResultType = ({ xml, ids, spec, resultType }: DmnFile) => {
+  if (spec.outputs.length < 2) {
+    return;
+  }
+  xml.open('itemDefinition', { id: ids.of('type', resultType), name: resultType, isCollection: false });
+  for (const output of spec.outputs) {
+    xml.open('itemComponent', { id: ids.of('type', `${resultType}_${output.name}`), name: output.name, isCollection: false });
+    xml.text('typeRef', output.type);
+    xml.close('itemComponent');
+  }
+  xml.close('itemDefinition');
+};
+
+const writeInputs = ({ xml, ids, spec }: DmnFile) => {
   for (const input of spec.inputs) {
     xml.open('inputData', { id: ids.of('input', input.name), name: input.name });
-    xml.empty('variable', { id: ids.of('input_var', input.name), name: input.name, typeRef: types.ref(input.type) });
+    xml.empty('variable', { id: ids.of('input_var', input.name), name: input.name, typeRef: input.type });
     xml.close('inputData');
   }
 };
 
-const writeInputColumn = ({ xml, ids }: DmnFile, column: Column, number: number) => {
-  xml.open('input', { id: ids.of('table_input', String(number)), label: column.expression });
-  const expression: Attributes = { id: ids.of('table_input_expression', String(number)) };
-  if (column.typeRef !== undefined) {
-    expression.typeRef = column.typeRef;
-  }
-  xml.open('inputExpression', expression);
-  xml.text('text', column.expression);
+const writeInputColumn = ({ xml, ids }: DmnFile, input: DmnField, number: number) => {
+  xml.open('input', { id: ids.of('table_input', String(number)), label: input.name });
+  xml.open('inputExpression', { id: ids.of('table_input_expression', String(number)), typeRef: input.type });
+  xml.text('text', input.name);
   xml.close('inputExpression');
   xml.close('input');
 };
 
-const writeOutputColumn = ({ xml, ids, types, spec }: DmnFile, output: DmnField) => {
+const writeOutputColumn = ({ xml, ids, spec }: DmnFile, output: DmnField) => {
   const id = ids.of('table_output', output.name);
   if (spec.outputs.length > 1) {
-    xml.empty('output', { id, name: output.name, typeRef: types.ref(output.type) });
+    xml.empty('output', { id, name: output.name, typeRef: output.type });
   } else {
     // a single output takes its type from the decision, a type reference here is flagged by the validator
     xml.empty('output', { id, label: output.name });
@@ -415,16 +270,16 @@ const writeOutputColumn = ({ xml, ids, types, spec }: DmnFile, output: DmnField)
 };
 
 /** The one rule of a new table: it matches everything and gives a neutral value for every output. */
-const writePlaceholderRule = ({ xml, ids, spec }: DmnFile, inputColumns: number) => {
+const writePlaceholderRule = ({ xml, ids, spec }: DmnFile) => {
   xml.open('rule', { id: ids.of('rule', '1') });
-  for (let number = 1; number <= inputColumns; number++) {
-    xml.open('inputEntry', { id: ids.of('rule_1_input', String(number)) });
+  spec.inputs.forEach((_, index) => {
+    xml.open('inputEntry', { id: ids.of('rule_1_input', String(index + 1)) });
     xml.text('text', '-');
     xml.close('inputEntry');
-  }
+  });
   for (const output of spec.outputs) {
     xml.open('outputEntry', { id: ids.of('rule_1_output', output.name) });
-    xml.text('text', placeholderOf(output.type));
+    xml.text('text', PLACEHOLDERS[output.type]);
     xml.close('outputEntry');
   }
   xml.open('annotationEntry');
@@ -434,13 +289,12 @@ const writePlaceholderRule = ({ xml, ids, spec }: DmnFile, inputColumns: number)
 };
 
 const writeDecisionTable = (file: DmnFile) => {
-  const { xml, ids, types, spec, decision } = file;
+  const { xml, ids, spec, decision } = file;
   xml.open('decisionTable', { id: ids.of('table', decision), hitPolicy: 'FIRST' });
-  const inputColumns = spec.inputs.flatMap(input => columnsOf(input, types));
-  inputColumns.forEach((column, index) => writeInputColumn(file, column, index + 1));
+  spec.inputs.forEach((input, index) => writeInputColumn(file, input, index + 1));
   spec.outputs.forEach(output => writeOutputColumn(file, output));
   xml.empty('annotation', { name: 'Description' });
-  writePlaceholderRule(file, inputColumns.length);
+  writePlaceholderRule(file);
   xml.close('decisionTable');
 };
 
@@ -493,15 +347,14 @@ const writeDiagram = (file: DmnFile) => {
 
 export const generateDmn = (unnormalized: DmnSpec) => {
   const spec = normalizeSpec(unnormalized);
-  const types = new TypeDefinitions();
-  spec.inputs.forEach(input => types.register(input.type));
-  spec.outputs.forEach(output => types.register(output.type));
   const decision = decisionName(spec);
-  const file: DmnFile = { xml: new Xml(), ids: new Ids(), types, spec, decision, resultType: decisionType(spec, decision, types) };
+  const [single] = spec.outputs;
+  const resultType = spec.outputs.length === 1 && single ? single.type : `t${capitalize(decision)}`;
+  const file: DmnFile = { xml: new Xml(), ids: new Ids(), spec, decision, resultType };
 
   file.xml.line('<?xml version="1.0" encoding="UTF-8"?>');
   writeDefinitions(file);
-  types.write(file.xml, file.ids);
+  writeResultType(file);
   writeInputs(file);
   writeDecision(file);
   writeDiagram(file);

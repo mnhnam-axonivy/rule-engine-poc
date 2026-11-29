@@ -59,7 +59,11 @@ const FieldSearch = ({ fields, taken, value, onChange, autoFocus }: FieldSearchP
     <ComboboxRoot<RuleField>
       items={items}
       value={value}
-      onValueChange={field => onChange(field)}
+      onValueChange={field => {
+        if (!field || field.supported) {
+          onChange(field);
+        }
+      }}
       itemToStringLabel={label}
       isItemEqualToValue={(item, other) => item.id === other.id}
       filter={matches}
@@ -74,9 +78,10 @@ const FieldSearch = ({ fields, taken, value, onChange, autoFocus }: FieldSearchP
         <ComboboxEmpty>{t('noFieldFound')}</ComboboxEmpty>
         <ComboboxList>
           {(field: RuleField) => (
-            <ComboboxItem key={field.id} value={field}>
+            <ComboboxItem key={field.id} value={field} disabled={!field.supported}>
               <Flex alignItems='center' gap={2} className='w-full min-w-0'>
                 <span className='truncate'>
+                  {!field.supported && `${t('unsupportedType')} `}
                   {field.dataClass}.<b>{field.name}</b>
                 </span>
                 <span className='ml-auto shrink-0 text-n700'>{field.type}</span>

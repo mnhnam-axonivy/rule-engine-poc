@@ -3,7 +3,7 @@
   "create": "Create decision table",
   "inputs": "Inputs",
   "inputsHelp": "The fields the decision reads. Each becomes an input named like its field.",
-  "intro": "Choose fields of your data classes: each becomes an input or an output of the decision table. Map them to process data in the Business Rule Task afterwards.",
+  "intro": "Choose fields of your data classes: each becomes an input or an output of the decision table. Fields of the types String, Number and Boolean can be chosen; a field of another type is marked \"(unsupported type)\". Map them to process data in the Business Rule Task afterwards.",
   "noDataClasses": "No data class was found in this project or in the projects it requires. Skip, and define the inputs and outputs in the DMN editor.",
   "noFieldFound": "No field found",
   "outputs": "Outputs",
@@ -11,5 +11,6 @@
   "remove": "Remove",
   "searchPlaceholder": "Search a field of a data class, e.g. Customer segment",
   "skip": "Skip, keep the empty table",
-  "title": "Inputs and outputs of {{model}}"
+  "title": "Inputs and outputs of {{model}}",
+  "unsupportedType": "(unsupported type)"
 }

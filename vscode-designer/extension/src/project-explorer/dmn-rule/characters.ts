@@ -1,7 +1,4 @@
-/**
- * Checks of a single character, and the words of a text. New DMN Rule reads names, types and Java sources with
- * these instead of regular expressions.
- */
+/** Checks of a single character. New DMN Rule reads and writes names with these instead of regular expressions. */
 
 export const isAsciiLetter = (character: string) => (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z');
 
@@ -17,23 +14,3 @@ export const isLetter = (character: string) => /\p{L}/u.test(character);
 
 /** A decimal digit of any language, see isLetter. */
 export const isDigit = (character: string) => /\p{Nd}/u.test(character);
-
-export const isWhitespace = (character: string) => character.trim() === '';
-
-/** @returns the words of the text, which whitespace separates: "a  b\n c" gives a, b and c */
-export const wordsOf = (text: string) => {
-  const words: string[] = [];
-  let word = '';
-  for (const character of text) {
-    if (!isWhitespace(character)) {
-      word += character;
-    } else if (word) {
-      words.push(word);
-      word = '';
-    }
-  }
-  if (word) {
-    words.push(word);
-  }
-  return words;
-};

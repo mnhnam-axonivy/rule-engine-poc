@@ -4,22 +4,25 @@ import { Messenger } from 'vscode-messenger';
 import { executeCommand } from '../../base/commands';
 import { extensionLogOutputChannel } from '../../base/extension-output-channel';
 import { createWebViewContent } from '../../editors/webview-helper';
-import { type DataClass, type DataClassField, fieldId, readDataClasses, ruleFields } from './dataclass-fields';
+import { type DataClass, fieldId, readDataClasses, ruleFields } from './dataclass-fields';
 import { type DmnField, generateDmn, toFeelName } from './dmn-generator';
-import { DmnTypeMapper } from './dmn-type-mapper';
+import { dmnTypeOf } from './dmn-type';
 import { DmnRuleApplyRequest, DmnRuleInitRequest, type DmnRuleSelection, DmnRuleSkipNotification } from './protocol';
 
 /** @param projectDirs the project of the rule first, then the projects it requires */
 export type DmnRule = { model: string; uri: Uri; projectDirs: string[] };
 
-type ChosenField = { label: string; field: DataClassField };
+/** A chosen field with its DMN type, and with its data class for a message. */
+type ChosenField = { label: string; field: DmnField };
 
+/** @returns the fields with these ids. Only a field of a supported type has a DMN type: no other one can be chosen. */
 const chosenFields = (ids: string[], dataClasses: DataClass[]): ChosenField[] =>
   ids.flatMap(id => {
     for (const dataClass of dataClasses) {
       const field = dataClass.fields.find(candidate => id === fieldId(dataClass, candidate));
-      if (field) {
-        return [{ label: `${dataClass.simpleName}.${field.name}`, field }];
+      const type = field ? dmnTypeOf(field.type) : undefined;
+      if (field && type) {
+        return [{ label: `${dataClass.simpleName}.${field.name}`, field: { name: field.name, type } }];
       }
     }
     return [];
@@ -75,13 +78,10 @@ export const openDmnRulePanel = (context: ExtensionContext, rule: DmnRule) => {
     if (error) {
       return { error };
     }
-    const types = [...inputs, ...outputs].map(chosen => chosen.field.type);
-    const mapper = await DmnTypeMapper.forProjects(dataClasses, rule.projectDirs, types, logProblem);
-    const dmnField = ({ field }: ChosenField): DmnField => ({ name: field.name, type: mapper.toDmnType(field.type) });
     const dmn = generateDmn({
       modelName: rule.model,
-      inputs: inputs.map(dmnField),
-      outputs: outputs.map(dmnField),
+      inputs: inputs.map(chosen => chosen.field),
+      outputs: outputs.map(chosen => chosen.field),
       description: description(inputs, outputs)
     });
     await workspace.fs.writeFile(rule.uri, new TextEncoder().encode(dmn));

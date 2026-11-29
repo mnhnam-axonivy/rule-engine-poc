@@ -36,6 +36,7 @@
     "react-i18next": "^17.0.0",
     "snabbdom": "3.5.1"
   },
+  "//": "@axonivy/ts-config, @types/node and vitest: only for how this repo builds the process editor; leave them out of a PR to axonivy/process-editor",
   "devDependencies": {
     "@axonivy/ts-config": "next-14.0.2",
     "@axonivy/ui-components": "next-14.0.2",

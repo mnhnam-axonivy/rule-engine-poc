@@ -38,6 +38,7 @@
     "react": "^19.0",
     "react-i18next": "^17.0.0"
   },
+  "//": "@axonivy/ts-config and vitest: only for how this repo builds the process editor; leave them out of a PR to axonivy/process-editor",
   "devDependencies": {
     "@axonivy/jsonrpc": "next-14.0.2",
     "@axonivy/ts-config": "next-14.0.2",

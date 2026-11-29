@@ -24,6 +24,7 @@
     "generate": "node ./schemaCodegen.cjs",
     "type": "tsc --noEmit"
   },
+  "//": "@axonivy/ts-config: only for how this repo builds the process editor; leave it out of a PR to axonivy/process-editor",
   "devDependencies": {
     "@axonivy/ts-config": "next-14.0.2",
     "json-schema-to-typescript": "^16.0.0"

@@ -11,8 +11,10 @@ import com.axonivy.utils.rule.engine.api.RegisterVersionRequest;
 import com.axonivy.utils.rule.engine.api.VersionSource;
 import com.axonivy.utils.rule.engine.client.RuleEngineClient;
 import com.axonivy.utils.rule.engine.client.exception.RuleEngineApiException;
+import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles.LoadedDmn;
+import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
 import com.axonivy.utils.rule.engine.version.VersionStore;
 
 import ch.ivyteam.ivy.application.project.Project;
@@ -28,7 +30,10 @@ public final class ModelDeployer {
 
   private ModelDeployer() {}
 
-  /** @throws RuleEngineApiException INVALID_MODEL with the findings of the DMN engine */
+  /**
+   * @throws RuleEngineApiException INVALID_MODEL with the findings of the DMN engine; UNSUPPORTED_TYPE with the inputs
+   *           and results of a type that is not supported, see {@link UnsupportedTypes}
+   */
   public static ModelVersion register(RuleEngineClient client, VersionStore store, String model,
       RegisterVersionRequest request) {
     var validation = client.validate(request.content());
@@ -36,7 +41,17 @@ public final class ModelDeployer {
       throw new RuleEngineApiException(400, RuleEngineApiException.INVALID_MODEL, invalid(validation.messages()),
           validation.messages(), null);
     }
+    UnsupportedTypes.refuse(model, parsed(request.content()));
     return store.register(model, request);
+  }
+
+  /** @return what the DMN declares; null if it cannot be read */
+  private static DmnModelInfo parsed(String dmn) {
+    try {
+      return DmnModelInfo.parse(dmn);
+    } catch (IllegalArgumentException ex) {
+      return null;
+    }
   }
 
   /**

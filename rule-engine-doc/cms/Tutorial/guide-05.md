@@ -60,15 +60,15 @@ With a single output field the decision is named like that field, here `approver
 
 ### How types are mapped
 
-| Field type | In the DMN | In the table |
-| --- | --- | --- |
-| String | string | one column |
-| Number, Integer, Double, BigDecimal | number | one column |
-| Boolean | boolean | one column |
-| Date, DateTime, Time, Duration | date, date and time, time, days and time duration | one column |
-| Enum | string with the constants as allowed values, and `null` | one column |
-| Data class | structure | one column per simple field, for example `invoice.total` |
-| List | collection | one column for the whole list |
+A field of the types this version supports can be chosen. Each becomes one column.
+
+| Field type | In the DMN |
+| --- | --- |
+| String | string |
+| Number, Integer, Long, Double, Float, BigDecimal | number |
+| Boolean | boolean |
+
+A field of another type is listed with the mark *(unsupported type)* and cannot be chosen: a date, a time, a duration, an enum, a data class, a list.
 
 Field names that are words of the FEEL language, such as `in` or `function`, get an underscore: `function_`.
 

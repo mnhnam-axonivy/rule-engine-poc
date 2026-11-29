@@ -5,26 +5,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
 import com.axonivy.utils.rule.engine.mapping.BeanProperties;
+import com.axonivy.utils.rule.engine.mapping.DmnType;
 import com.axonivy.utils.rule.engine.mapping.FieldLocator;
 import com.axonivy.utils.rule.engine.mapping.ValueConverter;
 import com.axonivy.utils.rule.engine.test.Customer;
-import com.axonivy.utils.rule.engine.test.Recommendation;
 import com.axonivy.utils.rule.engine.test.Segment;
 import com.axonivy.utils.rule.engine.test.TestData;
 
 import ch.ivyteam.ivy.environment.IvyTest;
 import ch.ivyteam.ivy.scripting.objects.Date;
-import ch.ivyteam.ivy.scripting.objects.DateTime;
-import ch.ivyteam.ivy.scripting.objects.Duration;
-import ch.ivyteam.ivy.scripting.objects.Time;
 
 /**
- * Mapping between Ivy data classes and DMN: values, the fields a mapping names, and fields by name.
+ * Mapping between Ivy data classes and DMN: the types, their values, the fields a mapping names, and fields by name.
  */
 @IvyTest
 class TestMapping {
@@ -33,70 +29,66 @@ class TestMapping {
   void dataClassProperties_areFoundInDeclarationOrder() {
     assertThat(BeanProperties.of(Customer.class)).extracting(BeanProperties.Property::name)
         .containsExactly("name", "segment", "age", "vip", "birthday", "lastContact", "tags", "address");
-    assertThat(BeanProperties.of(Customer.class)).allMatch(BeanProperties.Property::isWritable);
+  }
+
+  /** The type mapping of this version: a text, a number and a truth value. */
+  @Test
+  void typesOfProcessData_andTheirDmnTypes() throws Exception {
+    assertThat(DmnType.ofJava(String.class)).contains(DmnType.STRING);
+    assertThat(List.of(Boolean.class, boolean.class)).allMatch(type -> DmnType.ofJava(type).orElseThrow() == DmnType.BOOLEAN);
+    assertThat(List.of(Number.class, Integer.class, Long.class, Double.class, Float.class, BigDecimal.class, int.class,
+        double.class)).allMatch(type -> DmnType.ofJava(type).orElseThrow() == DmnType.NUMBER);
+    assertThat(List.of(Date.class, Segment.class, Customer.class, Object.class,
+        TestData.class.getMethod("getLabels").getGenericReturnType())).as("a date, an enum, a data class, a list")
+        .allMatch(type -> DmnType.ofJava(type).isEmpty());
+
+    assertThat(DmnType.ofDmn("number")).contains(DmnType.NUMBER);
+    assertThat(DmnType.NUMBER.ivyType()).as("what the mask requires of process data").isEqualTo(Number.class);
+    assertThat(List.of("date", "structure", "list of number", "Any")).allMatch(type -> DmnType.ofDmn(type).isEmpty());
+    assertThat(DmnType.ofDmn(null)).as("no type is not supported either").isEmpty();
   }
 
   @Test
-  void ivyValues_becomeJsonValues() {
-    assertThat(ValueConverter.toJson(new Date(2026, 1, 5))).isEqualTo("2026-01-05");
-    assertThat(ValueConverter.toJson(new DateTime(2026, 1, 5, 9, 0, 0))).isEqualTo("2026-01-05T09:00:00");
-    assertThat(ValueConverter.toJson(new DateTime(2026, 1, 5, 9, 0, 7))).isEqualTo("2026-01-05T09:00:07");
-    assertThat(ValueConverter.toJson(new Time(7, 5, 0))).isEqualTo("07:05:00");
-    assertThat(ValueConverter.toJson(new Duration(90 * 60L))).isEqualTo("PT1H30M");
-    assertThat(ValueConverter.toJson(Segment.SILVER)).isEqualTo("SILVER");
-    assertThat(ValueConverter.toJson(null)).isNull();
+  void valuesOfProcessData_goToTheDmnEngineAsTheyAre() {
+    assertThat(ValueConverter.toJson("Gold")).isEqualTo("Gold");
     assertThat(ValueConverter.toJson(new BigDecimal("1.50"))).isEqualTo(new BigDecimal("1.50"));
+    assertThat(ValueConverter.toJson(true)).isEqualTo(true);
+    assertThat(ValueConverter.toJson(null)).isNull();
 
-    var customer = new Customer();
-    customer.setName("Jane");
-    customer.setSegment(Segment.GOLD);
-    @SuppressWarnings("unchecked")
-    var json = (Map<String, Object>) ValueConverter.toJson(customer);
-    assertThat(json).containsEntry("name", "Jane").containsEntry("segment", "GOLD")
-        .containsEntry("age", null).containsEntry("address", null)
-        .containsKeys("vip", "birthday", "lastContact", "tags");
+    for (Object other : List.of(new Date(2026, 1, 5), Segment.SILVER, new Customer(), List.of("a"))) {
+      assertThatThrownBy(() -> ValueConverter.toJson(other)).as(other.getClass().getSimpleName())
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("its value has the type " + other.getClass().getSimpleName())
+          .hasMessageContaining("Supported are String, Boolean and Number");
+    }
   }
 
   @Test
-  void jsonValues_becomeIvyValues() throws Exception {
-    assertThat(ValueConverter.fromJson("2026-12-15", Date.class)).isEqualTo(new Date(2026, 12, 15));
-    assertThat(ValueConverter.fromJson("2026-12-15T08:30:00", DateTime.class))
-        .isEqualTo(new DateTime(2026, 12, 15, 8, 30, 0));
-    assertThat(ValueConverter.fromJson("08:30:00", Time.class)).isEqualTo(new Time(8, 30, 0));
-    assertThat(ValueConverter.fromJson("PT2H", Duration.class)).isEqualTo(new Duration(7200L));
-    assertThat(ValueConverter.fromJson("GOLD", Segment.class)).isEqualTo(Segment.GOLD);
+  void resultsOfADecision_becomeValuesOfTheField() {
+    assertThat(ValueConverter.fromJson("Gold", String.class)).isEqualTo("Gold");
+    assertThat(ValueConverter.fromJson(true, Boolean.class)).isEqualTo(true);
     assertThat(ValueConverter.fromJson(new BigDecimal("3"), Integer.class)).isEqualTo(3);
     assertThat(ValueConverter.fromJson(new BigDecimal("3.5"), Double.class)).isEqualTo(3.5);
+    assertThat(ValueConverter.fromJson(7, BigDecimal.class)).isEqualTo(new BigDecimal("7"));
     assertThat(ValueConverter.fromJson(new BigDecimal("3.0"), Number.class)).as("Ivy Number").isEqualTo(3);
     assertThat(ValueConverter.fromJson(new BigDecimal("3.25"), Number.class)).isEqualTo(3.25);
-    assertThat(ValueConverter.fromJson(7, String.class)).isEqualTo("7");
-    assertThat(ValueConverter.fromJson(null, Date.class)).isNull();
-
-    var labels = TestData.class.getMethod("getLabels").getGenericReturnType();
-    assertThat((List<?>) ValueConverter.fromJson(List.of("a", "b"), labels))
-        .isInstanceOf(ch.ivyteam.ivy.scripting.objects.List.class)
-        .hasSize(2);
-
-    var recommendation = (Recommendation) ValueConverter.fromJson(
-        Map.of("product", "Sofa", "score", new BigDecimal("0.75"), "validUntil", "2027-01-31", "unknown", 1),
-        Recommendation.class);
-    assertThat(recommendation.getProduct()).isEqualTo("Sofa");
-    assertThat(recommendation.getScore()).isEqualTo(0.75);
-    assertThat(recommendation.getValidUntil()).isEqualTo(new Date(2027, 1, 31));
+    assertThat(ValueConverter.fromJson(null, Integer.class)).isNull();
   }
 
   @Test
-  void valueThatDoesNotFit_isRejectedWithReadableMessage() {
+  void resultThatDoesNotFitTheField_isRejectedWithReadableMessage() {
     assertThatThrownBy(() -> ValueConverter.fromJson("a lot", Integer.class))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("a lot").hasMessageContaining("Integer");
-    assertThatThrownBy(() -> ValueConverter.fromJson("PLATINUM", Segment.class))
+    assertThatThrownBy(() -> ValueConverter.fromJson(new BigDecimal("3.5"), Integer.class)).as("no whole number")
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> ValueConverter.fromJson(7, String.class)).as("a number is no text")
+        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("cannot be converted to String");
+    assertThatThrownBy(() -> ValueConverter.fromJson(List.of(1, 2), Integer.class)).as("a list is no number")
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> ValueConverter.fromJson(null, Date.class)).as("a field of another type takes no result")
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("PLATINUM");
-    assertThatThrownBy(() -> ValueConverter.fromJson("tomorrow", Date.class))
-        .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> ValueConverter.fromJson(new BigDecimal("3.5"), Integer.class))
-        .isInstanceOf(IllegalArgumentException.class);
+        .hasMessageContaining("the field has the type Date").hasMessageContaining("Supported are String, Boolean and Number");
   }
 
   /** For a Business Rule Task that maps nothing yet: it finds its fields by name, as before. */

@@ -127,7 +127,9 @@ rule-engine/discount/2.dmn
   project deployment.
 - `versions.json` is replaced in one step, so a reader sees the old or the new file. Changes are serialized within
   the engine. A version whose effective date has come is activated by the first read after it.
-- The DMN engine checks a DMN file (`/jitdmn/validate`) before it is stored.
+- The DMN engine checks a DMN file (`/jitdmn/validate`) before it is stored. A file with an input or a result that is
+  no text, number or truth value is not stored either (`UNSUPPORTED_TYPE`): see `mapping.DmnType` and
+  `dmn.UnsupportedTypes`.
 - Every evaluation sends the DMN file of the version to the DMN engine; there is nothing to load or keep in step.
 - In the Designer, the file area of the Developer application is under the `work` folder of its engine, which the
   Designer clears when it redeploys the application: versions saved in the Portal are lost there. The files of the
@@ -184,7 +186,7 @@ The contract, tested by `TestRuleManagement` in `rule-engine-test`:
 | `ruleManagementRetire(String,Integer)` | model, version: withdraws a version that is not active, e.g. a version of the application the rule owner does not want |
 
 `error` is null on success, else a map with `code` (UNREACHABLE, TIMEOUT, NOT_CONFIGURED, an error code such as
-INVALID_MODEL or INVALID_STATE, or FAILED), `message` and `details`. Listing versions needs no DMN engine; checking
+INVALID_MODEL, UNSUPPORTED_TYPE or INVALID_STATE, or FAILED), `message` and `details`. Listing versions needs no DMN engine; checking
 and saving in the editor dialog does.
 
 Build the Portal with `mvn install -f portal-components` and `mvn verify -f portal`.

@@ -3,8 +3,8 @@ package com.axonivy.utils.rule.engine.mapping;
 import java.util.Set;
 
 /**
- * Turns field names into names that are safe in FEEL expressions, and back.
- * <p>A field is found by the name of a DMN input or result, so both sides follow the same rules.</p>
+ * The way back from the name of a DMN input or result to the field it was named after. New DMN Rule of the Designer
+ * names an input like its field; a field named like a word of FEEL gets a suffix there.
  */
 public final class FeelNames {
 
@@ -20,29 +20,6 @@ public final class FeelNames {
 
   public static boolean isReserved(String name) {
     return name != null && KEYWORDS.contains(name);
-  }
-
-  /**
-   * @return a valid FEEL name for the field name: reserved words get a suffix, illegal characters are replaced
-   */
-  public static String toFeelName(String fieldName) {
-    if (fieldName == null || fieldName.isBlank()) {
-      return "_";
-    }
-    var name = new StringBuilder();
-    for (int i = 0; i < fieldName.length(); i++) {
-      char c = fieldName.charAt(i);
-      boolean valid = i == 0 ? Character.isLetter(c) || c == '_' : Character.isLetterOrDigit(c) || c == '_';
-      if (valid) {
-        name.append(c);
-      } else if (i == 0 && Character.isDigit(c)) {
-        name.append('_').append(c);
-      } else {
-        name.append('_');
-      }
-    }
-    var result = name.toString();
-    return isReserved(result) ? result + RESERVED_SUFFIX : result;
   }
 
   /**

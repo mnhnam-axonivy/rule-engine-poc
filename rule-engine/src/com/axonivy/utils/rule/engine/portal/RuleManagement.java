@@ -26,6 +26,7 @@ import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.FieldChanges;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles.DmnFile;
+import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
 import com.axonivy.utils.rule.engine.version.VersionStore;
 
 import ch.ivyteam.ivy.application.app.Application;
@@ -46,8 +47,12 @@ import ch.ivyteam.ivy.environment.Ivy;
  *
  * <p>Every call answers with a <code>result</code> and an <code>error</code>. On success the error is null.
  * Otherwise it is a map with <code>code</code> (UNREACHABLE, TIMEOUT, NOT_CONFIGURED, an error code such as
- * INVALID_MODEL, MODEL_NOT_FOUND, INVALID_STATE or FIELDS_CHANGED, or FAILED), <code>message</code> and
- * <code>details</code> (the findings of the DMN engine, or the changed fields, as text).</p>
+ * INVALID_MODEL, UNSUPPORTED_TYPE, MODEL_NOT_FOUND, INVALID_STATE or FIELDS_CHANGED, or FAILED), <code>message</code>
+ * and <code>details</code> (the findings of the DMN engine, the types that are not supported, or the changed fields,
+ * as text).</p>
+ *
+ * <p>The inputs and results of a model are texts, numbers and truth values: a model with another type, e.g. a date or
+ * a list, is not valid, is not stored and does not go live. See {@link UnsupportedTypes}.</p>
  *
  * <p>A rule owner changes the rules of a model: its conditions and their results. A version that also changes its
  * fields, the decisions with the inputs they need and the results they give, does not go live: the processes map the
@@ -190,22 +195,30 @@ public final class RuleManagement {
     });
   }
 
-  /** @return valid and messages: the findings of the DMN engine, as text */
+  /** @return valid and messages: the findings of the DMN engine and the types that are not supported, as text */
   public static RuleManagementAnswer validate(String dmn) {
     return answer(() -> {
       var result = RuleEngine.client().validate(dmn);
+      DmnModelInfo info = parsed(dmn);
+      List<String> unsupported = info == null ? List.of() : UnsupportedTypes.of(info);
+      var messages = new ArrayList<String>();
+      result.messages().forEach(message -> messages.add(text(message)));
+      if (!unsupported.isEmpty()) {
+        messages.add(text(Message.error(UnsupportedTypes.summary("The model", unsupported))));
+      }
       var validation = new LinkedHashMap<String, Object>();
-      validation.put("valid", result.valid());
-      validation.put("messages", result.messages().stream().map(RuleManagement::text).toList());
+      validation.put("valid", result.valid() && unsupported.isEmpty());
+      validation.put("messages", messages);
       return validation;
     });
   }
 
   /**
    * Stores a changed model as a new version of a rule owner (source PORTAL). The DMN engine checks it first and
-   * refuses a model with errors (code INVALID_MODEL, the findings in the details). Such a version, once active, is
-   * never replaced by a project deployment. A version that changes fields is stored as a draft, also if it should go
-   * live: its fieldChanges say why.
+   * refuses a model with errors (code INVALID_MODEL, the findings in the details). A model with an input or a result
+   * of a type that is not supported is refused too (code UNSUPPORTED_TYPE). Such a version, once active, is never
+   * replaced by a project deployment. A version that changes fields is stored as a draft, also if it should go live:
+   * its fieldChanges say why.
    *
    * @param activate true: go live now; false: keep it as a draft
    * @return the version, see {@link #version(ModelVersion)}, with its fieldChanges. Its <code>created</code> is false
@@ -230,12 +243,15 @@ public final class RuleManagement {
     });
   }
 
-  /** Makes a version live at once. The version that was active is retired. A version that changes fields is refused. */
+  /**
+   * Makes a version live at once. The version that was active is retired. A version that changes fields, or has a
+   * type that is not supported, is refused.
+   */
   public static RuleManagementAnswer activate(String model, Integer version, String author) {
     return answer(() -> {
       var store = VersionStore.current();
       int number = required(model, version);
-      refuseFieldChanges(store, store.version(model, number));
+      refuseToGoLive(store, store.version(model, number));
       return version(store.activate(model, number, author, null));
     });
   }
@@ -252,19 +268,25 @@ public final class RuleManagement {
     return version.intValue();
   }
 
-  /** Activates the version that was active before the current one, unless it changes fields. */
+  /**
+   * Activates the version that was active before the current one, unless it changes fields or has a type that is not
+   * supported.
+   */
   public static RuleManagementAnswer rollback(String model, String author) {
     return answer(() -> {
       var store = VersionStore.current();
       store.versions(model).stream().filter(ModelVersion::isActive).findFirst()
           .map(ModelVersion::previousVersion)
-          .ifPresent(previous -> refuseFieldChanges(store, store.version(model, previous)));
+          .ifPresent(previous -> refuseToGoLive(store, store.version(model, previous)));
       return version(store.rollback(model, author));
     });
   }
 
-  private static void refuseFieldChanges(VersionStore store, ModelVersion version) {
-    List<String> changes = fieldChanges(projectInfo(version.model()), store.describe(version));
+  /** A version stored before the types were checked may have one that is not supported. */
+  private static void refuseToGoLive(VersionStore store, ModelVersion version) {
+    DmnModelInfo info = store.describe(version);
+    UnsupportedTypes.refuse(version.model(), info);
+    List<String> changes = fieldChanges(projectInfo(version.model()), info);
     if (!changes.isEmpty()) {
       throw new RuleEngineApiException(409, RuleEngineApiException.FIELDS_CHANGED,
           NOT_LIVE.formatted(version.version(), version.model(), String.join("; ", changes)),

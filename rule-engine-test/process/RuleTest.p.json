@@ -62,7 +62,7 @@
         "userConfig": {
           "decision": "mock-discount#discount",
           "decision[mock-discount#discount].input.amount": "in.amount",
-          "decision[mock-discount#discount].input.segment": "in.customer.segment",
+          "decision[mock-discount#discount].input.name": "in.customer.name",
           "decision[mock-discount#discount].input.city": "in.customer.address.city",
           "decision[mock-discount#discount].input.vip": "in.customer.vip",
           "decision[mock-discount#discount].output.discount": "in.discount"
@@ -316,11 +316,6 @@
           "decision[mock-all].input.amount": "in.amount",
           "decision[mock-all].output.approved.approved": "in.approved",
           "decision[mock-all].output.nextStep.nextStep": "in.nextStep",
-          "decision[mock-all].output.dueDate.dueDate": "in.dueDate",
-          "decision[mock-all].output.deliveredAt.deliveredAt": "in.deliveredAt",
-          "decision[mock-all].output.upgrade.upgrade": "in.upgrade",
-          "decision[mock-all].output.recommendation.recommendation": "in.recommendation",
-          "decision[mock-all].output.labels.labels": "in.labels",
           "decision[mock-all].output.points.points": "in.points",
           "decision[mock-all].output.discount.discount": "in.discount"
         }
@@ -945,7 +940,7 @@
           "decision[discount#discount].input.purchaseAmount": "in.purchaseAmount",
           "decision[discount#discount].input.type": "in.type",
           "decision[discount#discount].input.country": "in.customer.address.country",
-          "decision[discount#discount].input.segment": "in.customer.segment",
+          "decision[discount#discount].input.city": "in.customer.address.city",
           "decision[discount#discount].output.discount": "in.discount"
         }
       },

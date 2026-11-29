@@ -89,7 +89,7 @@ REST client `ruleEngine` in `rest-clients.yaml`.
 | --- | --- | --- |
 | Decision | DMN decision | The decision to evaluate: `model › decision`, or `model › all decisions`. Each entry lists the inputs and results of its decision, with their types. |
 | Input | One per input the decision needs | The process data the input reads: a field like `in.invoice.orderAmount`, or a calculation like `in.total * 2`. Every input needs one. |
-| Output | One per result | The field the result fills, like `in.invoice.discountPercent`: a field, not a calculation. A result without a field is not written. With several output columns, each column is a row. A table that gives every matching rule (hit policy COLLECT, RULE ORDER or OUTPUT ORDER) is one row: the list of its rows, for a list field. |
+| Output | One per result | The field the result fills, like `in.invoice.discountPercent`: a field, not a calculation. A result without a field is not written. With several output columns, each column is a row. |
 
 The mask shows the rows of the first selected decision and marks process data whose type does not fit the input or
 result. That needs the inscription view of the VS Code extension in `vscode-designer` of this repository: the
@@ -100,9 +100,28 @@ An element that maps nothing of its decision, for example one saved before its m
 by name as before: an input `customerTier` reads the field `customerTier` of the process data, also of a nested data
 class, and a result fills the field with its name. The Runtime Log says so; map the element to end it.
 
-**Types.** string, number, boolean, date, date and time, time, duration, enum (as string),
-nested data class (as structure) and list (as collection), in both directions.
-A field that is not set is sent as `null`.
+**Types.** This version maps texts, numbers and truth values, in both directions:
+
+| DMN | Process data |
+| --- | --- |
+| string | String |
+| number | Number, Integer, Long, Short, Byte, Double, Float, BigDecimal, BigInteger and their primitives |
+| boolean | Boolean |
+
+A field that is not set is sent as `null`. Every other type is refused, where it shows up: a date, a time, a
+duration, an enum, a data class, a list. Every input and result of a model declares one of the three types: an input
+or a result without a type, or with the type `Any`, is refused too.
+
+| Where | What is checked |
+| --- | --- |
+| New DMN Rule | The panel lists every field; a field of another type is marked *(unsupported type)* and cannot be chosen. |
+| The mask of the Business Rule Task | An input or a result of another type says *not supported* below its name, and so does its decision in the dropdown. |
+| A run of the Business Rule Task | A model with an input or a result of another type is not stored (`rule:engine:dmn`, code `UNSUPPORTED_TYPE`). Process data of another type, a field of another type, and process data that is a text where the model declares a number raise `rule:engine:mapping`. |
+| The Portal and the editor | **Check** reports the types that are not supported; such a model is not saved and not activated. |
+
+A table that gives every matching rule (hit policy COLLECT without an aggregation, RULE ORDER or OUTPUT ORDER)
+gives a list, so it is not supported either. The type mapping is in one class,
+`com.axonivy.utils.rule.engine.mapping.DmnType`: other types are added there.
 
 **Traceability.** The Business Rule Task always evaluates the active version of the model. The version that
 decided is stored on the case as custom field `ruleVersion_<model>`; read it in a script with
@@ -115,8 +134,8 @@ catches all of them.
 | --- | --- |
 | `rule:engine:unreachable` | The DMN engine cannot be reached. |
 | `rule:engine:timeout` | The DMN engine did not answer within `RuleEngine.TimeoutSeconds`. |
-| `rule:engine:dmn` | Unknown model, no active version, unknown decision, invalid DMN file, failed evaluation. The error attribute `ruleEngineCode` holds the code, e.g. `NO_ACTIVE_VERSION`. |
-| `rule:engine:mapping` | No decision selected, an input has no process data, or a result does not fit its field. |
+| `rule:engine:dmn` | Unknown model, no active version, unknown decision, invalid DMN file, a DMN file with a type that is not supported, failed evaluation. The error attribute `ruleEngineCode` holds the code, e.g. `NO_ACTIVE_VERSION`. |
+| `rule:engine:mapping` | No decision selected, an input has no process data, a result does not fit its field, or process data or a field has a type that is not supported. |
 
 ### 4. Create a DMN rule from your data classes
 
@@ -125,14 +144,14 @@ With the VS Code extension in `vscode-designer` of this repository:
 1. Right-click the project and choose **Axon Ivy › New › DMN Rule**, then enter its name. The name must not be taken
    by another `.dmn` file of the project or of the projects it requires.
 2. A panel opens. Under **Inputs** and **Outputs**, search the fields of the data classes of the project and of the
-   projects it requires, and choose one per row; **Add more** adds a row. **Create decision table** writes
+   projects it requires, and choose one per row; **Add more** adds a row. A field of the types String, Boolean and
+   the number types can be chosen; a field of another type is marked *(unsupported type)*. **Create decision table** writes
    `dmn/<name>.dmn`, **Skip** keeps a table with one input and one output to rename.
 3. Write your rules above the placeholder rule, in the DMN editor.
 4. Select the decision in a Business Rule Task and map its inputs and results.
 
 The generated model has one input node per field, named like the field, and one decision table with a
-column per input and output. Enums become strings with allowed values, nested data classes become
-structures, lists become collections.
+column per input and output: a string, a number or a boolean.
 
 ## Edit rules in the browser
 
@@ -174,6 +193,9 @@ changes its fields, the decisions with the inputs they need and the results they
 be activated: the processes map the fields of the `.dmn` file of the project. **Show versions** says on its row which
 fields it changes. A developer changes the file the same way, maps the fields in the Business Rule Tasks and deploys;
 then the version can be activated.
+
+The inputs and results of a model are texts, numbers and truth values, see *Types* above. **Check** reports an input
+or a result of another type, for example a date, and such a model is neither saved nor activated.
 
 The browser talks only to the Axon Ivy Engine: the editor is a dialog on the engine, and the engine makes every
 call to the DMN engine. So the DMN engine does not have to be reachable from the browsers of the users.

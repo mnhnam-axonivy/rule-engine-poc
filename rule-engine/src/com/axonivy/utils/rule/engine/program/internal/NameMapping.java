@@ -38,19 +38,21 @@ final class NameMapping {
   }
 
   /**
-   * A result goes to the field named like its decision. A structure without such a field is unfolded: each entry goes
-   * to the field named like it, if there is one.
+   * A result goes to the field named like its decision, if there is one. The structure that a table with several
+   * output columns gives is unfolded: each entry goes to the field named like it, if there is one.
    */
   static void results(Map<String, Object> results, ProcessData data) {
     results.forEach((decision, value) -> {
-      var field = find(data, decision);
-      if (field.isPresent()) {
-        data.write(field.get().expression(), value, field.get().type());
-      } else if (value instanceof Map<?, ?> structure) {
-        structure.forEach((key, entry) -> find(data, String.valueOf(key))
-            .ifPresent(target -> data.write(target.expression(), entry, target.type())));
+      if (value instanceof Map<?, ?> structure) {
+        structure.forEach((key, entry) -> write(data, String.valueOf(key), entry));
+      } else {
+        write(data, decision, value);
       }
     });
+  }
+
+  private static void write(ProcessData data, String name, Object value) {
+    find(data, name).ifPresent(field -> data.write(field.expression(), value, field.type()));
   }
 
   private static Optional<FieldLocator.Field> find(ProcessData data, String name) {

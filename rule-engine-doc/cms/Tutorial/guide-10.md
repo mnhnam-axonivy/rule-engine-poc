@@ -36,11 +36,11 @@ A decision does not have to be a table. A **literal expression** is a formula in
 
 A decision table with more than one output column answers a **structure**: one entry per column. The table `discount` of the demo answers `{ "discountPercent": 2, "discountReason": "Silver customer" }`. A literal expression can answer a structure too, written as a FEEL context, or a list. The element writes them like this:
 
-- A table with several output columns has one row per column: each entry goes to the field mapped in its row. The demo maps them to `in.invoice.discountPercent` and `in.invoice.discountReason`. A column may have the name of its decision, it is still a column. With the hit policy COLLECT, RULE ORDER or OUTPUT ORDER such a table answers every rule that matches, a list of structures: it then has one row for the whole list, like any other decision.
-- Any other decision has one row for its whole result: a structure goes to a field of a data class with the fields of the structure, a list of structures fills a list of a data class, one object per element.
+- A table with several output columns has one row per column: each entry goes to the field mapped in its row. The demo maps them to `in.invoice.discountPercent` and `in.invoice.discountReason`. A column may have the name of its decision, it is still a column.
+- Any other decision has one row for its whole result: a text, a number or a truth value.
 - A result without a field is not written.
 
-Dates, times, lists and data classes travel as JSON and are converted to the type of the field, as in the table of [Use an existing DMN decision].
+A result of another type is not supported in this version: a structure as a whole, a date, or a list. A table with the hit policy COLLECT (without an aggregation such as SUM), RULE ORDER or OUTPUT ORDER answers every rule that matches, which is a list. A model with such a result is not stored, and its decision says *not supported* in the mask. The supported types are in the table of [Use an existing DMN decision].
 
 ---
 

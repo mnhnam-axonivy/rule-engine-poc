@@ -19,6 +19,8 @@ import com.axonivy.utils.rule.engine.deploy.Evaluator;
 import com.axonivy.utils.rule.engine.deploy.ModelDeployer;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
+import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
+import com.axonivy.utils.rule.engine.mapping.DmnType;
 import com.axonivy.utils.rule.engine.version.VersionStore;
 
 import ch.ivyteam.ivy.application.project.Project;
@@ -33,6 +35,8 @@ import ch.ivyteam.ivy.process.program.exec.ProgramContext;
  * that maps nothing of its decision, e.g. one saved before its mask had a mapping, finds the fields by name as before
  * (see {@link NameMapping}). The versions are stored in the file area of the application; a changed .dmn file of the
  * project is stored as a new version first.
+ * <p>Inputs and results are texts, numbers and truth values, see {@link DmnType}. A decision with another type is not
+ * evaluated, and process data of another type is not mapped: both are a mapping error.</p>
  */
 public class RuleTaskExecutor {
 
@@ -51,6 +55,9 @@ public class RuleTaskExecutor {
       + "row of them: %s. The Business Rule Task '%s' cannot fill a field per column from it.";
   private static final String NOTHING_WRITTEN = "The Business Rule Task '%s' maps no result of %s to a field: the "
       + "decision was evaluated, nothing was written. Choose the fields in the section Output of its mask.";
+  private static final String UNSUPPORTED = "%s The Business Rule Task '%s' cannot evaluate it.";
+  private static final String WRONG_INPUT = "The input '%s' of %s has the type %s, but %s gives a value of the type "
+      + "%s. Choose process data of that type in the section Input of the Business Rule Task '%s'.";
   /** The value of the decision dropdown that asked for a generated file, before files were created in the menu. */
   private static final String NEW_DMN = "#create";
   private static final String NEW_DMN_GONE = "The Business Rule Task '%s' asks for 'New DMN...', which is no longer "
@@ -110,11 +117,13 @@ public class RuleTaskExecutor {
     ModelVersion active = store.active(selection.model());
     DmnModelInfo info = describe(store, active, selection);
     List<String> names = inputNames(selection, active, info);
+    refuseUnsupportedTypes(selection, info, names);
     boolean byName = mapsNothing(selection, names, info);
     if (byName) {
       Ivy.log().warn(BY_NAME.formatted(elementName(), selection.described()));
     }
-    var input = byName ? NameMapping.input(names, data, selection.described(), elementName()) : input(names, selection, data);
+    var input = byName ? NameMapping.input(names, data, selection.described(), elementName())
+        : input(names, info.inputTypes(), selection, data);
     EvaluateResponse response = Evaluator.evaluate(client, store, active, request(selection, input));
     if (data.type() != null) {
       var results = results(response, selection);
@@ -131,8 +140,23 @@ public class RuleTaskExecutor {
     return EvaluateRequest.builder().decision(selection.decision()).input(input).build();
   }
 
-  /** @return the value of every input: the process data chosen in the mapping, a field or a calculation */
-  private Map<String, Object> input(List<String> names, Selection selection, ProcessData data) {
+  /**
+   * A model is checked when it is stored. A version that was stored before that, or without it, is refused here: the
+   * inputs the selection needs and the results it gives are of the supported types.
+   */
+  private void refuseUnsupportedTypes(Selection selection, DmnModelInfo info, List<String> inputs) {
+    List<String> findings = UnsupportedTypes.of(info, inputs, decisions(selection, info));
+    if (!findings.isEmpty()) {
+      String summary = UnsupportedTypes.summary(StringUtils.capitalize(selection.described()), findings);
+      throw RuleErrors.mapping(UNSUPPORTED.formatted(summary, elementName()));
+    }
+  }
+
+  /**
+   * @param types the type the model declares for each input, by its name
+   * @return the value of every input: the process data chosen in the mapping, a field or a calculation
+   */
+  private Map<String, Object> input(List<String> names, Map<String, String> types, Selection selection, ProcessData data) {
     var input = new LinkedHashMap<String, Object>();
     var unmapped = new ArrayList<String>();
     for (String name : names) {
@@ -140,13 +164,25 @@ public class RuleTaskExecutor {
       if (chosen == null) {
         unmapped.add(name);
       } else {
-        input.put(name, data.json(chosen));
+        Object value = data.json(chosen);
+        refuseAnotherType(name, types.get(name), chosen, value, selection);
+        input.put(name, value);
       }
     }
     if (!unmapped.isEmpty()) {
       throw RuleErrors.mapping(UNMAPPED.formatted(unmapped, selection.described(), elementName()));
     }
     return input;
+  }
+
+  /** The model declares a type for the input, the process data has another one: a text for a number, for example. */
+  private void refuseAnotherType(String input, String declared, String chosen, Object value, Selection selection) {
+    var expected = DmnType.ofDmn(declared);
+    var actual = DmnType.ofValue(value);
+    if (actual.isPresent() && !actual.equals(expected)) {
+      throw RuleErrors.mapping(WRONG_INPUT.formatted(input, selection.described(), declared, chosen,
+          value.getClass().getSimpleName(), elementName()));
+    }
   }
 
   /** @return whether the element maps none of the inputs and results of the selection, e.g. saved before it could */

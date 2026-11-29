@@ -21,28 +21,13 @@ public final class BeanProperties {
    * @param name property name, e.g. <code>purchaseAmount</code>
    * @param type declared type including generics, e.g. <code>List&lt;String&gt;</code>
    */
-  public record Property(String name, Type type, Method getter, Method setter) {
+  public record Property(String name, Type type, Method getter) {
 
     public Object read(Object bean) {
       try {
         return getter.invoke(bean);
       } catch (ReflectiveOperationException ex) {
         throw new IllegalStateException("Cannot read '" + name + "' of " + bean.getClass().getName(), ex);
-      }
-    }
-
-    public boolean isWritable() {
-      return setter != null;
-    }
-
-    public void write(Object bean, Object value) {
-      if (setter == null) {
-        throw new IllegalStateException("'" + name + "' of " + bean.getClass().getName() + " is read-only");
-      }
-      try {
-        setter.invoke(bean, value);
-      } catch (ReflectiveOperationException | IllegalArgumentException ex) {
-        throw new IllegalStateException("Cannot write '" + name + "' of " + bean.getClass().getName(), ex);
       }
     }
   }
@@ -79,18 +64,18 @@ public final class BeanProperties {
           continue;
         }
         getter(beanClass, field.getName())
-            .ifPresent(getter -> properties.putIfAbsent(field.getName(), property(beanClass, field.getName(), getter)));
+            .ifPresent(getter -> properties.putIfAbsent(field.getName(), property(field.getName(), getter)));
       }
     }
     // then properties that only exist as getter
     for (Method method : beanClass.getMethods()) {
-      propertyName(method).ifPresent(name -> properties.putIfAbsent(name, property(beanClass, name, method)));
+      propertyName(method).ifPresent(name -> properties.putIfAbsent(name, property(name, method)));
     }
     return properties;
   }
 
-  private static Property property(Class<?> beanClass, String name, Method getter) {
-    return new Property(name, getter.getGenericReturnType(), getter, setter(beanClass, name, getter.getReturnType()));
+  private static Property property(String name, Method getter) {
+    return new Property(name, getter.getGenericReturnType(), getter);
   }
 
   private static List<Class<?>> hierarchy(Class<?> beanClass) {
@@ -120,15 +105,6 @@ public final class BeanProperties {
       }
     }
     return Optional.empty();
-  }
-
-  private static Method setter(Class<?> beanClass, String field, Class<?> type) {
-    try {
-      Method method = beanClass.getMethod("set" + capitalize(field), type);
-      return Modifier.isStatic(method.getModifiers()) ? null : method;
-    } catch (NoSuchMethodException ex) {
-      return null;
-    }
   }
 
   private static Optional<String> propertyName(Method method) {

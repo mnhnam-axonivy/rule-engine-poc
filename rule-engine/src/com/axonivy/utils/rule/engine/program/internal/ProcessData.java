@@ -21,6 +21,7 @@ class ProcessData {
   static final String VARIABLE = "in";
   private static final String RESULT = "result";
   private static final String UNREADABLE = "Cannot read the input field %s: %s";
+  private static final String UNSUPPORTED = "Cannot map %s to an input: %s";
   private static final String UNWRITABLE = "Cannot write the result to %s: %s";
 
   private final ProgramContext context;
@@ -41,9 +42,17 @@ class ProcessData {
     return data != null && isFieldPath(expression) ? FieldLocator.typeOf(type(), expression) : Optional.empty();
   }
 
-  /** @return the value of a field or of a calculation, as JSON gives it to the DMN engine */
+  /**
+   * @return the value of a field or of a calculation, as JSON gives it to the DMN engine: a text, a number, a truth
+   *         value or null. A value of another type is a mapping error.
+   */
   Object json(String expression) {
-    return ValueConverter.toJson(value(expression));
+    Object value = value(expression);
+    try {
+      return ValueConverter.toJson(value);
+    } catch (IllegalArgumentException ex) {
+      throw RuleErrors.mapping(UNSUPPORTED.formatted(expression, ex.getMessage()), ex);
+    }
   }
 
   private Object value(String expression) {

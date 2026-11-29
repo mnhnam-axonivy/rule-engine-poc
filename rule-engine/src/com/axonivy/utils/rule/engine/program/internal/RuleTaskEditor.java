@@ -7,6 +7,8 @@ import java.util.stream.Collectors;
 
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
+import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
+import com.axonivy.utils.rule.engine.mapping.DmnType;
 
 import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.process.program.ui.ProgramGroupBuilder;
@@ -22,6 +24,8 @@ import ch.ivyteam.ivy.process.program.ui.select.SelectItem;
  * inscription view of the Designer shows the fields of the first selected decision only, each as a row with the name,
  * the type below it and the script field beside them. The field requires the Ivy type of the DMN type: the Designer
  * marks process data of another type.</p>
+ * <p>The types are a text, a number and a truth value, see {@link DmnType}. An input or a result of another type says
+ * so below its name, and its decision in the dropdown: the Business Rule Task does not evaluate it.</p>
  */
 public class RuleTaskEditor {
 
@@ -38,6 +42,9 @@ public class RuleTaskEditor {
   public static final String OUTPUT_HELP = String.join("\n",
       "The field each result fills, e.g. in.order.discount: a field, not a calculation.",
       "Empty: the result is not written.");
+  /** Below the name of an input or a result of a type that is not supported, behind its type. */
+  public static final String NOT_SUPPORTED = "not supported: use " + DmnType.DMN_NAMES;
+  private static final String NO_TYPE = "no type";
 
   private record Model(ProjectDmnFiles.DmnFile file, String location, DmnModelInfo info, String parseError) {
 
@@ -46,20 +53,6 @@ public class RuleTaskEditor {
     }
   }
 
-  /** The Ivy type that takes the value of a DMN type, as FEEL names it in DMN 1.2 and later or in DMN 1.1. */
-  private static final Map<String, Class<?>> IVY_TYPES = Map.ofEntries(
-      Map.entry("number", Number.class),
-      Map.entry("string", String.class),
-      Map.entry("boolean", Boolean.class),
-      Map.entry("date", ch.ivyteam.ivy.scripting.objects.Date.class),
-      Map.entry("date and time", ch.ivyteam.ivy.scripting.objects.DateTime.class),
-      Map.entry("dateTime", ch.ivyteam.ivy.scripting.objects.DateTime.class),
-      Map.entry("time", ch.ivyteam.ivy.scripting.objects.Time.class),
-      Map.entry("days and time duration", ch.ivyteam.ivy.scripting.objects.Duration.class),
-      Map.entry("dayTimeDuration", ch.ivyteam.ivy.scripting.objects.Duration.class),
-      Map.entry("years and months duration", ch.ivyteam.ivy.scripting.objects.Duration.class),
-      Map.entry("yearMonthDuration", ch.ivyteam.ivy.scripting.objects.Duration.class));
-
   /**
    * A mapping field of the mask: the name of an input or result, its type shown below the name, and the Ivy type the
    * field requires, if the DMN type has one.
@@ -67,7 +60,7 @@ public class RuleTaskEditor {
   private record Row(String key, String name, String help, Class<?> ivyType) {
 
     static Row of(String key, String name, String type) {
-      return new Row(key, name, type, RuleTaskEditor.ivyType(type));
+      return new Row(key, name, typeHelp(type), RuleTaskEditor.ivyType(type));
     }
   }
 
@@ -112,7 +105,7 @@ public class RuleTaskEditor {
               .map(input -> Row.of(Conf.inputKey(model, input.name()), input.name(), input.type())).toList(),
           info.decisions().stream().flatMap(decision -> decision.outputs().stream()
               .map(output -> new Row(Conf.outputKey(model, decision.name(), output.name()), output.name(),
-                  described(output.type()) + " · " + decision.name(), ivyType(output.type()))))
+                  typeHelp(output.type()) + " · " + decision.name(), ivyType(output.type()))))
               .toList()));
     }
     return choices;
@@ -136,13 +129,17 @@ public class RuleTaskEditor {
     return field.create();
   }
 
-  private static String described(String type) {
-    return type == null ? "any" : type;
+  /** @return the type as a row shows it below the name: a type that is not supported says so, also no type at all */
+  private static String typeHelp(String type) {
+    if (DmnType.ofDmn(type).isPresent()) {
+      return type;
+    }
+    return (type == null ? NO_TYPE : type) + " · " + NOT_SUPPORTED;
   }
 
-  /** @return null for a structure, a list or a type without a value of Ivy: the field takes any process data */
+  /** @return null for a type that is not supported: the field requires no type of its process data */
   private static Class<?> ivyType(String dmnType) {
-    return dmnType == null ? null : IVY_TYPES.get(dmnType);
+    return DmnType.ofDmn(dmnType).map(DmnType::ivyType).orElse(null);
   }
 
   private static List<Model> models(Project project) {
@@ -168,18 +165,26 @@ public class RuleTaskEditor {
         continue;
       }
       for (var decision : info.decisions()) {
-        items.add(SelectItem.of(name + Conf.SEPARATOR + decision.name(), name + " › " + decision.name(), "📋",
-            model.location() + " · in: " + info.describeInputs(decision) + " · out: "
+        boolean supported = UnsupportedTypes.of(info, decision.requiredInputs(), List.of(decision)).isEmpty();
+        items.add(SelectItem.of(name + Conf.SEPARATOR + decision.name(), name + " › " + decision.name(),
+            supported ? "📋" : "⚠️",
+            model.location() + remark(supported) + " · in: " + info.describeInputs(decision) + " · out: "
                 + DmnModelInfo.describeOutputs(decision)));
       }
       if (info.decisions().size() > 1) {
-        items.add(SelectItem.of(name, name + " › all decisions", "🗂️",
-            model.location() + " · evaluates every decision of the model · in: "
+        boolean supported = UnsupportedTypes.of(info).isEmpty();
+        items.add(SelectItem.of(name, name + " › all decisions", supported ? "🗂️" : "⚠️",
+            model.location() + remark(supported) + " · evaluates every decision of the model · in: "
                 + DmnModelInfo.describe(info.inputNames(), info.inputTypes()) + " · out: "
                 + info.decisions().stream().map(DmnModelInfo::describeOutputs).collect(Collectors.joining(", "))));
       }
     }
     return items;
+  }
+
+  /** @return what the dropdown says about a choice with a type that is not supported; nothing about any other */
+  private static String remark(boolean supported) {
+    return supported ? "" : " · has types that are " + NOT_SUPPORTED;
   }
 
   private static String location(Project project, ProjectDmnFiles.DmnFile file) {

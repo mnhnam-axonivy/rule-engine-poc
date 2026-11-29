@@ -132,7 +132,7 @@ class RuleEngineContainerTest {
   }
 
   /**
-   * A file of New DMN Rule of vscode-designer, with an enum, a nested data class, a list and several outputs: the DMN
+   * A file of New DMN Rule of vscode-designer, with a text, a number, a truth value and several outputs: the DMN
    * engine finds no error and evaluates its placeholder rule. Its test there checks that the generator still writes it.
    */
   @Test
@@ -144,14 +144,11 @@ class RuleEngineContainerTest {
 
     ModelDeployer.register(RuleEngine.client(), VersionStore.current(), "generated-rule",
         RegisterVersionRequest.builder().content(dmn).source(VersionSource.API).build());
-    var input = Map.<String, Object>of(
-        "customer", Map.of("segment", "GOLD", "tags", List.of("b2b"), "address", Map.of("city", "Zug", "zip", 6300)),
-        "amount", 1500,
-        "orderDate", "2026-11-29");
+    var input = Map.<String, Object>of("customerTier", "Gold", "amount", 1500, "vip", true);
     var result = (Map<String, Object>) RuleEngine.evaluate("generated-rule", "generated_rule", input).results()
         .get("generated_rule");
     assertThat(result).as("the placeholder rule").containsEntry("discount", 0).containsEntry("reason", "")
-        .containsEntry("upgrade", "GOLD");
+        .containsEntry("approved", false);
   }
 
   /** The story of the demo: a rule owner changes a cell, the same invoice is priced otherwise, and back. */

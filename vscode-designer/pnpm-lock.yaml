@@ -336,40 +336,6 @@ importers:
         specifier: npm:@typescript/typescript6@^6.0.2
         version: '@typescript/typescript6@6.0.2'
 
-  webviews/dmn-rule:
-    dependencies:
-      '@axonivy/ui-components':
-        specifier: next-14.0.2
-        version: 14.0.2-next.1307.ccb835e(@axonivy/ui-icons@14.0.2-next.1307.ccb835e)(@tanstack/react-table@9.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@axonivy/ui-icons':
-        specifier: next-14.0.2
-        version: 14.0.2-next.1307.ccb835e
-      '@axonivy/vscode-webview-common':
-        specifier: workspace:~
-        version: link:../webview-common
-      i18next:
-        specifier: 26.7.2
-        version: 26.7.2(@typescript/typescript6@6.0.2)
-      vscode-messenger-common:
-        specifier: 0.4.5
-        version: 0.4.5
-      vscode-messenger-webview:
-        specifier: 0.4.5
-        version: 0.4.5
-    devDependencies:
-      '@tailwindcss/vite':
-        specifier: ^4.3.3
-        version: 4.3.5(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      '@typescript/native':
-        specifier: npm:typescript@^7.0.2
-        version: typescript@7.0.2
-      tailwindcss:
-        specifier: ^4.3.3
-        version: 4.3.5
-      typescript:
-        specifier: npm:@typescript/typescript6@^6.0.2
-        version: '@typescript/typescript6@6.0.2'
-
   webviews/form-editor:
     dependencies:
       '@axonivy/form-editor':

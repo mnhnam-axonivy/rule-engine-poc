@@ -20,7 +20,7 @@ import { IvyProjectManager } from './ivy-project-manager';
 import { IvyProjectTreeDataProvider, type Entry } from './ivy-project-tree-data-provider';
 import { addNewCaseMap } from './new-case-map';
 import { addNewDataClass } from './new-data-class';
-import { addNewDmnRule } from './dmn-rule/new-dmn-rule';
+import { addNewDmnRule } from './new-dmn-rule';
 import { addNewProcess, type ProcessKind } from './new-process';
 import { addNewProject } from './new-project';
 import { addNewTestProject } from './new-test-project';
@@ -195,7 +195,7 @@ export class IvyProjectExplorer {
     if (!addCommandContext) {
       return;
     }
-    await addNewDmnRule(this.context, addCommandContext);
+    await addNewDmnRule(addCommandContext);
   }
 
   private async importBpmnProcess(selection: TreeSelection) {

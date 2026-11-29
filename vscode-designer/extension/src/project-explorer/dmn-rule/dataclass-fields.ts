@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { isAsciiLetterOrDigit, isDigit, isLetter, wordsOf } from './characters';
 import { type DmnType, DmnTypes } from './dmn-generator';
 
 export type DataClassField = { name: string; type: string };
@@ -98,8 +99,40 @@ const COLLECTION = typeSet(
 
 const simpleNameOf = (qualifiedName: string) => qualifiedName.substring(qualifiedName.lastIndexOf('.') + 1);
 
+const isTypeNameCharacter = (character: string) =>
+  isAsciiLetterOrDigit(character) || character === '_' || character === '$' || character === '.';
+
+type TypePart = { text: string; isName: boolean };
+
+/**
+ * @returns the declared type in parts, the names of its types and the text between them:
+ *          List, <, com.acme.Address and > for List<com.acme.Address>
+ */
+const typeParts = (declared: string) => {
+  const parts: TypePart[] = [];
+  for (const character of declared) {
+    const isName = isTypeNameCharacter(character);
+    const last = parts.at(-1);
+    if (last?.isName === isName) {
+      last.text += character;
+    } else {
+      parts.push({ text: character, isName });
+    }
+  }
+  return parts;
+};
+
+/** @returns the names of the types a declared type refers to, e.g. List and com.acme.Address for List<com.acme.Address> */
+const typeNames = (declared: string) =>
+  typeParts(declared)
+    .filter(part => part.isName)
+    .map(part => part.text);
+
 /** @returns the declared type without packages, e.g. List<Address> for List<com.acme.Address> */
-export const displayType = (type: string) => type.replace(/[\w$]+(\.[\w$]+)+/g, simpleNameOf);
+export const displayType = (type: string) =>
+  typeParts(type)
+    .map(part => (part.isName ? simpleNameOf(part.text) : part.text))
+    .join('');
 
 /** Where a file that cannot be read is reported, e.g. the log of the extension. */
 export type Problems = (message: string) => void;
@@ -216,35 +249,78 @@ const codeOf = (source: string) => {
   return code.join('');
 };
 
+const isJavaNameCharacter = (character: string) =>
+  isAsciiLetterOrDigit(character) || character === '_' || character === '$' || isLetter(character) || isDigit(character);
+
+type JavaName = { text: string; start: number; end: number };
+
+/** @returns the names and keywords of the code with their positions, e.g. public, enum and Tier of "public enum Tier {" */
+const javaNames = (code: string) => {
+  const names: JavaName[] = [];
+  let start: number | undefined;
+  for (let position = 0; position <= code.length; position++) {
+    const isName = position < code.length && isJavaNameCharacter(code.charAt(position));
+    if (isName && start === undefined) {
+      start = position;
+    } else if (!isName && start !== undefined) {
+      names.push({ text: code.substring(start, position), start, end: position });
+      start = undefined;
+    }
+  }
+  return names;
+};
+
+/** @returns the position behind the "{" that opens the enum of that name, or undefined if the code declares no such enum */
+const enumBodyStart = (code: string, simpleName: string) => {
+  const names = javaNames(code);
+  for (const [index, keyword] of names.entries()) {
+    const name = names[index + 1];
+    // "enum", whitespace, the name
+    if (keyword.text === 'enum' && name?.text === simpleName && code.substring(keyword.end, name.start).trim() === '') {
+      const open = code.indexOf('{', name.end);
+      return open < 0 ? undefined : open + 1;
+    }
+  }
+  return undefined;
+};
+
+/**
+ * @param declaration an enum constant without its arguments and its body, e.g. "@Deprecated OLD"
+ * @returns the name of the constant: the first word that is no annotation
+ */
+const constantName = (declaration: string) => wordsOf(declaration).find(word => !word.startsWith('@'));
+
 /** @returns the constants of a Java enum declared in the source, or undefined if the source declares no such enum */
 export const enumConstants = (javaSource: string, simpleName: string) => {
-  const source = codeOf(javaSource);
-  const start = new RegExp(`\\benum\\s+${simpleName.replace(/\$/g, '\\$')}\\b[^{]*\\{`).exec(source);
-  if (!start) {
+  const code = codeOf(javaSource);
+  const bodyStart = enumBodyStart(code, simpleName);
+  if (bodyStart === undefined) {
     return undefined;
   }
-  // the constants end at the first ';' or '}' outside of the arguments and bodies of the constants
   const constants: string[] = [];
+  // above 0 inside the arguments or the body of a constant, where a "," or ";" does not end the constant
   let depth = 0;
-  let current = '';
-  for (const c of source.substring(start.index + start[0].length)) {
-    if (depth === 0 && (c === ';' || c === '}' || c === ',')) {
-      const name = /^(?:@[\w.]+(?:\([^)]*\))?\s*)*([A-Za-z_$][\w$]*)/.exec(current.trim())?.[1];
+  let declaration = '';
+  for (const character of code.substring(bodyStart)) {
+    if (character === '(' || character === '{') {
+      depth++;
+      // keeps the name apart from what follows the bracket, e.g. in @Marker(1)NAME
+      declaration += ' ';
+    } else if (character === ')' || (character === '}' && depth > 0)) {
+      depth--;
+    } else if (depth === 0 && (character === ',' || character === ';' || character === '}')) {
+      const name = constantName(declaration);
       if (name) {
         constants.push(name);
       }
-      current = '';
-      if (c !== ',') {
+      declaration = '';
+      if (character !== ',') {
+        // a ";" or the "}" of the enum ends its constants
         break;
       }
-      continue;
+    } else if (depth === 0) {
+      declaration += character;
     }
-    if (c === '(' || c === '{') {
-      depth++;
-    } else if (c === ')' || c === '}') {
-      depth--;
-    }
-    current += c;
   }
   // an enum without constants has no value a DMN could allow
   return constants.length > 0 ? constants : undefined;
@@ -259,11 +335,25 @@ const readEnum = async (file: string, qualifiedName: string, problems?: Problems
   }
 };
 
+/**
+ * @returns the type and the type argument of a generic type, e.g. List and com.acme.Address for
+ *          List<com.acme.Address>; undefined for a type without a type argument
+ */
+const genericType = (type: string) => {
+  const open = type.indexOf('<');
+  if (open < 0 || !type.endsWith('>')) {
+    return undefined;
+  }
+  const raw = type.substring(0, open).trim();
+  const argument = type.substring(open + 1, type.length - 1);
+  return raw && argument ? { raw, argument } : undefined;
+};
+
 /** @returns every type name the declared types refer to, also through the fields of data classes */
 const referencedTypes = (declaredTypes: string[], dataClasses: Map<string, DataClass>) => {
   const names = new Set<string>();
   const visit = (declared: string) => {
-    for (const name of declared.match(/[\w$.]+/g) ?? []) {
+    for (const name of typeNames(declared)) {
       if (!names.has(name)) {
         names.add(name);
         dataClasses.get(name)?.fields.forEach(field => visit(field.type));
@@ -320,9 +410,11 @@ export class DmnTypeMapper {
 
   toDmnType(declared: string, path: string[] = []): DmnType {
     const type = declared.trim();
-    const [, raw, argument] = /^([\w$.]+)\s*<(.+)>$/.exec(type) ?? [];
-    if (raw && argument) {
-      return COLLECTION.has(raw) ? { kind: 'collection', element: this.toDmnType(argument, path) } : this.toDmnType(raw, path);
+    const generic = genericType(type);
+    if (generic) {
+      return COLLECTION.has(generic.raw)
+        ? { kind: 'collection', element: this.toDmnType(generic.argument, path) }
+        : this.toDmnType(generic.raw, path);
     }
     if (type.endsWith('[]')) {
       const element = type.slice(0, -2);

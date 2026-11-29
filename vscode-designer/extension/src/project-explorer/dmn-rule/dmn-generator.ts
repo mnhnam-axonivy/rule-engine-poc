@@ -3,6 +3,7 @@
  * input field, named like the field, and one decision with a decision table, a column per input and output and one
  * placeholder rule. The Business Rule Task maps each input and result to process data in its mask.
  */
+import { isAsciiLetterOrDigit, isDigit, isLetter } from './characters';
 
 export type DmnType =
   | { kind: 'simple'; feelName: string }
@@ -73,29 +74,37 @@ const FEEL_KEYWORDS = new Set([
   'true'
 ]);
 
+/** A FEEL name starts with a letter or "_": a digit gets a "_" in front, any other character becomes "_". */
+const feelNameStart = (character: string) => {
+  if (isLetter(character) || character === '_') {
+    return character;
+  }
+  return isDigit(character) ? `_${character}` : '_';
+};
+
+/** Behind its start a FEEL name has letters, digits and "_": any other character becomes "_". */
+const feelNamePart = (character: string) => (isLetter(character) || isDigit(character) || character === '_' ? character : '_');
+
 /** @returns a valid FEEL name for the field name: reserved words get a suffix, illegal characters are replaced */
 export const toFeelName = (fieldName: string) => {
   if (!fieldName.trim()) {
     return '_';
   }
-  let name = '';
-  [...fieldName].forEach((c, i) => {
-    const valid = i === 0 ? /[\p{L}_]/u.test(c) : /[\p{L}\p{Nd}_]/u.test(c);
-    if (valid) {
-      name += c;
-    } else if (i === 0 && /\p{Nd}/u.test(c)) {
-      name += `_${c}`;
-    } else {
-      name += '_';
-    }
-  });
+  const [first = '', ...others] = [...fieldName];
+  const name = feelNameStart(first) + others.map(feelNamePart).join('');
   return FEEL_KEYWORDS.has(name) ? `${name}_` : name;
 };
 
 const capitalize = (name: string) => name.substring(0, 1).toUpperCase() + name.substring(1);
 const decapitalize = (name: string) => name.substring(0, 1).toLowerCase() + name.substring(1);
 
-const xmlId = (kind: string, name: string) => `_${kind ? `${kind}_` : ''}${name.replace(/[^A-Za-z0-9_-]/g, '_')}`;
+const isIdCharacter = (character: string) => isAsciiLetterOrDigit(character) || character === '_' || character === '-';
+
+/** An XML id of ASCII letters, digits, "_" and "-": every other character of the name becomes "_". */
+const xmlId = (kind: string, name: string) => {
+  const idName = [...name].map(character => (isIdCharacter(character) ? character : '_')).join('');
+  return kind ? `_${kind}_${idName}` : `_${idName}`;
+};
 
 /**
  * Stable XML ids, so generating the same model twice gives the same file. Names that become the same id, e.g. names
@@ -121,7 +130,8 @@ class Ids {
   }
 }
 
-const quote = (value: string) => `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+/** @returns the value as a FEEL string: in quotes, with its own quotes and backslashes escaped */
+const quote = (value: string) => `"${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
 
 /**
  * The name of the decision. With a single output it is named like the output field, which is then the name of its
@@ -207,7 +217,7 @@ class Xml {
   }
 
   private static escape(value: string) {
-    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
   }
 }
 

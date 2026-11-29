@@ -33,23 +33,14 @@ const searchText = (field: RuleField) => {
   return text;
 };
 
-let lastQuery = '';
-let lastWords: string[] = [];
-const wordsOf = (query: string) => {
-  if (query !== lastQuery) {
-    lastQuery = query;
-    lastWords = query
-      .toLowerCase()
-      .split(/\s+/)
-      .filter(word => word.length > 0);
-  }
-  return lastWords;
-};
-
 /** Every word of the search matches the field, its data class, its type, its namespace or its project. */
 const matches = (field: RuleField, query: string) => {
   const text = searchText(field);
-  return wordsOf(query).every(word => text.includes(word));
+  // two blanks in a row give an empty word, which is in every text
+  return query
+    .toLowerCase()
+    .split(' ')
+    .every(word => text.includes(word));
 };
 
 type FieldSearchProps = {

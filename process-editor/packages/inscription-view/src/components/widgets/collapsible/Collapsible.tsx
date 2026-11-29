@@ -5,20 +5,16 @@ import {
   Collapsible as CollapsibleRoot,
   CollapsibleState,
   CollapsibleTrigger,
-  Flex,
-  IvyIcon
+  Flex
 } from '@axonivy/ui-components';
-import type { IvyIcons } from '@axonivy/ui-icons';
 import type { ReactNode } from 'react';
 import { memo, useState } from 'react';
 import { useAction } from '../../../context/useAction';
 import type { FieldsetControl } from '../fieldset/fieldset-control';
 import { type ValidationMessage, toMessageDataArray } from '../message/Message';
-import './Collapsible.css';
 
 export type CollapsibleProps = {
   label: string;
-  icon?: IvyIcons;
   defaultOpen?: boolean;
   children: ReactNode;
   controls?: Array<FieldsetControl>;
@@ -51,7 +47,7 @@ const State = ({ validations }: Pick<CollapsibleProps, 'validations'>) => {
   return null;
 };
 
-const Collapsible = ({ label, icon, defaultOpen, validations, children, controls }: CollapsibleProps) => {
+const Collapsible = ({ label, defaultOpen, validations, children, controls }: CollapsibleProps) => {
   const [open, setOpen] = useState(defaultOpen || (validations?.length ?? 0) > 0);
   const [prevDefaultOpen, setPrevDefaultOpen] = useState(defaultOpen);
   if (defaultOpen && prevDefaultOpen !== defaultOpen) {
@@ -61,14 +57,7 @@ const Collapsible = ({ label, icon, defaultOpen, validations, children, controls
   return (
     <CollapsibleRoot open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger control={props => <Controls {...props} controls={controls} />} state={<State validations={validations} />}>
-        {icon ? (
-          <Flex alignItems='center' gap={2} className='collapsible-label'>
-            <IvyIcon icon={icon} />
-            {label}
-          </Flex>
-        ) : (
-          label
-        )}
+        {label}
       </CollapsibleTrigger>
       <CollapsibleContent>
         <Flex direction='column' gap={3}>

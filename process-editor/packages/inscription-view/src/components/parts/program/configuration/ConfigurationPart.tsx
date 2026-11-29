@@ -20,9 +20,9 @@ import { MacroInput } from '../../../widgets/code-editor/MacroInput';
 import { ScriptInput } from '../../../widgets/code-editor/ScriptInput';
 import { MultiSelectWidget } from '../../../widgets/multi-select/MultiSelectWidget';
 import { PathCollapsible } from '../../common/path/PathCollapsible';
-import { conditionOf, selectKeysOf, shownGroups } from './conditional-widgets';
+import { ChoiceMapping } from './ChoiceMapping';
+import { isChoiceScript, shownGroups } from './conditional-widgets';
 import './Configuration.css';
-import { MappingRow } from './MappingRow';
 import { useConfigurationData } from './useConfigurationData';
 
 export function useConfigurationPart(): PartProps {
@@ -45,8 +45,7 @@ const ConfigurationPart = () => {
   const { config } = useConfigurationData();
   const { context } = useEditorContext();
   const editorItems = useMeta('meta/program/editor', { context, type: config.javaClass }, []).data;
-  const selectKeys = useMemo(() => selectKeysOf(editorItems), [editorItems]);
-  const groups = useMemo(() => shownGroups(editorItems, selectKeys, config.userConfig), [editorItems, selectKeys, config.userConfig]);
+  const groups = useMemo(() => shownGroups(editorItems, config.userConfig), [editorItems, config.userConfig]);
 
   return (
     <>
@@ -55,22 +54,22 @@ const ConfigurationPart = () => {
           <Message message='No configuration needed' variant='info' />
         </PathCollapsible>
       ) : (
-        groups.map((group, index) => (
-          <PathCollapsible
-            label={group.name}
-            icon={group.icon}
-            defaultOpen={index === 0 || group.conditional}
-            path={'userConfig'}
-            key={group.name}
-          >
-            {group.widgets.map((widget, wIndex) => (
-              // eslint-disable-next-line @eslint-react/no-array-index-key
-              <Field className='configuration-widget' key={'configKey' in widget ? widget.configKey : wIndex}>
-                <Widget widget={widget} />
-              </Field>
-            ))}
-          </PathCollapsible>
-        ))
+        groups.map((group, index) => {
+          const mapped = group.widgets.filter(isChoiceScript);
+          return (
+            <PathCollapsible label={group.name} defaultOpen={index === 0 || group.conditional} path={'userConfig'} key={group.name}>
+              {group.widgets
+                .filter(widget => !isChoiceScript(widget))
+                .map((widget, wIndex) => (
+                  // eslint-disable-next-line @eslint-react/no-array-index-key
+                  <Field className='configuration-widget' key={wIndex}>
+                    <Widget widget={widget} />
+                  </Field>
+                ))}
+              {mapped.length > 0 && <ChoiceMapping widgets={mapped} />}
+            </PathCollapsible>
+          );
+        })
       )}
     </>
   );
@@ -96,10 +95,6 @@ const Widget = ({ widget }: { widget: Widget }) => {
     }
   }
   if (isScript(widget)) {
-    const condition = conditionOf(widget);
-    if (condition) {
-      return <MappingRow widget={widget} condition={condition} />;
-    }
     const typeToUse = widget.requiredType || IVY_SCRIPT_TYPES.STRING;
     return (
       <>

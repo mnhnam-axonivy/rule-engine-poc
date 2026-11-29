@@ -1,8 +1,12 @@
 <#
 .SYNOPSIS
-  Builds vscode-designer into target\*.vsix and installs it in VS Code, then waits for "build" or "install".
+  Builds process-editor and vscode-designer into target\*.vsix and installs it in VS Code, then waits for "build" or
+  "install".
 
 .DESCRIPTION
+  The packages of process-editor are part of the pnpm workspace of vscode-designer: one install covers both, and
+  vscode-designer is built with them.
+
   Needs Node.js 24.11+ and pnpm 12.20.0. If the Node.js on the PATH does not fit, a portable one is downloaded into
   vscode-designer\.tools; nothing is installed on the system.
 
@@ -20,6 +24,7 @@ $MinimumNodeVersion = [version]'24.11.0'
 $PnpmVersion = '12.20.0'
 
 $repo = Join-Path $PSScriptRoot 'vscode-designer'
+$processEditor = Join-Path $PSScriptRoot 'process-editor'
 $extension = Join-Path $repo 'extension'
 $tools = Join-Path $repo '.tools'
 $target = Join-Path $PSScriptRoot 'target'
@@ -108,6 +113,8 @@ function New-ExtensionPackage {
   try {
     Write-Host 'Installing the dependencies ...'
     Invoke-Native $Pnpm @('install', '--frozen-lockfile')
+    Write-Host 'Building the process editor ...'
+    Invoke-Native $Pnpm @('run', '--filter', '@axonivy/process-editor*', 'build')
     Write-Host 'Building the extension and its editors ...'
     Invoke-Native $Pnpm @('run', 'build:production')
   } finally {
@@ -152,6 +159,9 @@ function Install-ExtensionPackage {
 
 if (-not (Test-Path (Join-Path $extension 'package.json'))) {
   throw "No extension at $extension."
+}
+if (-not (Test-Path (Join-Path $processEditor 'packages\inscription-view\package.json'))) {
+  throw "No process editor at $processEditor."
 }
 
 $nodeDirectory = Resolve-NodeDirectory

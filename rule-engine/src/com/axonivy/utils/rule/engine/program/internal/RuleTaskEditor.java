@@ -36,7 +36,7 @@ public class RuleTaskEditor {
       "The process data each input reads, e.g. in.order.amount.",
       "Every input needs one.");
   public static final String OUTPUT_HELP = String.join("\n",
-      "The field each result fills, e.g. in.order.discount.",
+      "The field each result fills, e.g. in.order.discount: a field, not a calculation.",
       "Empty: the result is not written.");
 
   private record Model(ProjectDmnFiles.DmnFile file, String location, DmnModelInfo info, String parseError) {

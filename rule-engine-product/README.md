@@ -6,12 +6,12 @@ by the DMN engine of Apache KIE, which runs in a container next to the Axon Ivy 
 
 The Axon Ivy Rules Engine is based on Kogito and Drools from the open source project Apache KIE.
 
-- **Business Rule Task**: a process element that evaluates a decision with your process data.
-  Inputs and results are mapped by name, there is nothing to map by hand.
+- **Business Rule Task**: a process element that evaluates a decision with your process data. Its mask maps each
+  input and each result of the decision to process data.
 - **Rules change without deployment**: a new version of a model is live with the next evaluation.
   Versions can be activated at an effective date and rolled back. They are files of your Ivy application.
-- **Start from your process data**: generate a ready-to-edit `.dmn` file from selected fields
-  and only fill in the rules.
+- **Start from your process data**: New DMN Rule in the menu of a project generates a ready-to-edit `.dmn` file from
+  fields of your data classes, and you only fill in the rules.
 - **The DMN engine as Apache KIE publishes it**: you never build an image, and the container keeps no data.
   Every evaluation carries the DMN file of the version.
 - **Edit rules in the browser**: the DMN editor of Apache KIE in a dialog, project `rule-engine-editor`, for the
@@ -26,7 +26,7 @@ and see which rule decided.
 | Part | What it shows |
 | --- | --- |
 | Dialog `InvoicePricingDialog` | The customer, the customer tier and five lines. **Apply rules** shows the order amount, the discount with its reason and the total, and the table of the version that decided, with the rule that matched marked. |
-| Callable `InvoicePricing`, `price(Invoice)` | A Script sums the lines into `orderAmount`. The Business Rule Task reads `customerTier` and `orderAmount` by name from `in.invoice` and writes `discountPercent` and `discountReason` back by name. A Script applies the discount. An error comes back in `errorCode` and `errorMessage`. |
+| Callable `InvoicePricing`, `price(Invoice)` | A Script sums the lines into `orderAmount`. The Business Rule Task maps `in.invoice.customerTier` and `in.invoice.orderAmount` to the inputs of the decision, and its results to `in.invoice.discountPercent` and `in.invoice.discountReason`. A Script applies the discount. An error comes back in `errorCode` and `errorMessage`. |
 | `dmn/invoice-discount.dmn` | One decision table, hit policy FIRST: seven rules from Platinum to Standard, for orders below and from 10,000. |
 
 Try this on the page:
@@ -79,26 +79,26 @@ REST client `ruleEngine` in `rest-clients.yaml`.
 
 ### 3. Use the Business Rule Task
 
-1. Put your `.dmn` file in the folder `dmn` of your project.
+1. Put your `.dmn` file in the folder `dmn` of your project, or create one, see
+   [Create a DMN rule from your data classes](#4-create-a-dmn-rule-from-your-data-classes).
 2. Add the element **BusinessRuleTask** from *Extensions › Program Elements* to your process.
 3. Select the decision in the dropdown **DMN decision**. It lists every `.dmn` file of the project and its decisions.
+4. Map its inputs and results: each one is a row with its name, its type below it and a script field.
 
-That is all: the process data needs fields that are named like the inputs and results of the decision.
-Set the inputs before the element, for example in a Script; a value that has to be calculated, or a field
-with another name, is prepared there too (the demo sums the lines into `in.invoice.orderAmount`).
-
-| Group | Field | Meaning |
+| Group | Row | Meaning |
 | --- | --- | --- |
-| Decision | DMN decision | The decision to evaluate: `model › decision`, `model › all decisions`, or *New DMN...*. Each entry lists the inputs and results of its decision, with their types. |
-| New DMN | New DMN name | Only for *New DMN...*: the file name, required. The name of another `.dmn` file is an error. |
-| New DMN | Input fields | Only for *New DMN...*: the fields the new decision reads, like `in.invoice.total, in.invoice.discountPercent`. Each becomes an input named like its field. |
-| New DMN | Output fields | Only for *New DMN...*: the fields the new decision fills, like `in.invoice.approver`. Each becomes an output named like its field. |
+| Decision | DMN decision | The decision to evaluate: `model › decision`, or `model › all decisions`. Each entry lists the inputs and results of its decision, with their types. |
+| Input | One per input the decision needs | The process data the input reads: a field like `in.invoice.orderAmount`, or a calculation like `in.total * 2`. Every input needs one. |
+| Output | One per result | The field the result fills, like `in.invoice.discountPercent`: a field, not a calculation. A result without a field is not written. With several output columns, each column is a row. |
 
-**Mapping by name.** An input `customerTier` is read from the field `customerTier` of the process data.
-Fields of nested data classes are found too (`in.invoice.customerTier`); the field closest to the root wins.
-A result is written to the field with the name of the decision. A structured result fills a data class,
-or, if there is no field for the decision, each entry goes to the field with its name.
-Names of hand-written models may differ in case and blanks: `Risk Level` finds `riskLevel`.
+The mask shows the rows of the first selected decision and marks process data whose type does not fit the input or
+result. That needs the inscription view of the VS Code extension in `vscode-designer` of this repository: the
+inscription API builds the mask without the configuration of the element, so the released Designer shows the rows of
+every decision of the project.
+
+An element that maps nothing of its decision, for example one saved before its mask had a mapping, finds the fields
+by name as before: an input `customerTier` reads the field `customerTier` of the process data, also of a nested data
+class, and a result fills the field with its name. The Runtime Log says so; map the element to end it.
 
 **Types.** string, number, boolean, date, date and time, time, duration, enum (as string),
 nested data class (as structure) and list (as collection), in both directions.
@@ -116,23 +116,23 @@ catches all of them.
 | `rule:engine:unreachable` | The DMN engine cannot be reached. |
 | `rule:engine:timeout` | The DMN engine did not answer within `RuleEngine.TimeoutSeconds`. |
 | `rule:engine:dmn` | Unknown model, no active version, unknown decision, invalid DMN file, failed evaluation. The error attribute `ruleEngineCode` holds the code, e.g. `NO_ACTIVE_VERSION`. |
-| `rule:engine:mapping` | No decision selected, an input has no field, or a result does not fit its field. |
+| `rule:engine:mapping` | No decision selected, an input has no process data, or a result does not fit its field. |
 
-### 4. Create a DMN from your process data
+### 4. Create a DMN rule from your data classes
 
-1. Select **New DMN...** in the dropdown **DMN decision**.
-2. In the group **New DMN**, fill in **New DMN name** (required, and not the name of another `.dmn` file), and
-   **Input fields** and **Output fields** with field paths of your process data. An empty or a taken name throws
-   `rule:engine:mapping` when the process passes the element, and the Runtime Log says why. The element refuses a selection that the mapping by name would not find again: the same
-   name as input and output, two input or two output fields with the same name, or a field that another one of
-   its name hides.
-3. Open the inscription mask of the element again: the file `dmn/<name>.dmn` is generated and selected.
-   Without that step the file is generated when the element is executed for the first time.
-4. Open the file in the DMN editor and write your rules above the placeholder rule.
+With the VS Code extension in `vscode-designer` of this repository:
+
+1. Right-click the project and choose **Axon Ivy › New › DMN Rule**, then enter its name. The name must not be taken
+   by another `.dmn` file of the project or of the projects it requires.
+2. A panel opens. Under **Inputs** and **Outputs**, search the fields of the data classes of the project and of the
+   projects it requires, and choose one per row; **Add more** adds a row. **Create decision table** writes
+   `dmn/<name>.dmn`, **Skip** keeps a table with one input and one output to rename.
+3. Write your rules above the placeholder rule, in the DMN editor.
+4. Select the decision in a Business Rule Task and map its inputs and results.
 
 The generated model has one input node per field, named like the field, and one decision table with a
 column per input and output. Enums become strings with allowed values, nested data classes become
-structures, lists become collections. A file that exists is never overwritten.
+structures, lists become collections.
 
 ## Edit rules in the browser
 
@@ -169,8 +169,11 @@ not there and the Portal works as before.
   *portal* and the user as author. A project deployment never replaces it. **Close** brings the list back.
 - **Show versions** lists all versions: open any of them in the editor, activate it, or roll back.
 
-A rule owner may add inputs to a model in the Portal. The Business Rule Task sends what the active version needs:
-an input is read from the process data field of the same name. The process does not change.
+A rule owner changes the rules of a model in the Portal: its conditions and their results. A version that also
+changes its fields, the decisions with the inputs they need and the results they give, is saved as a draft and cannot
+be activated: the processes map the fields of the `.dmn` file of the project. **Show versions** says on its row which
+fields it changes. A developer changes the file the same way, maps the fields in the Business Rule Tasks and deploys;
+then the version can be activated.
 
 The browser talks only to the Axon Ivy Engine: the editor is a dialog on the engine, and the engine makes every
 call to the DMN engine. So the DMN engine does not have to be reachable from the browsers of the users.

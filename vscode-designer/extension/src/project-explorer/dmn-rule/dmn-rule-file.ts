@@ -19,6 +19,5 @@ export const dmnRuleTemplate = (model: string) =>
     modelName: model,
     inputs: [{ name: 'input', type: DmnTypes.STRING }],
     outputs: [{ name: 'output', type: DmnTypes.STRING }],
-    description:
-      'The Business Rule Task finds inputs and results by name: name the input and the decision like fields of the process data, then add your rules.'
+    description: 'Rename the input and the output, add your rules, then map them to process data in the Business Rule Task.'
   });

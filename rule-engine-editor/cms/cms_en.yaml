@@ -34,4 +34,5 @@ Dialogs:
                   MoreFindings: "… and {0} more findings."
                   SavedActive: "Version {1} of {0} is saved and active."
                   SavedDraft: "Version {1} of {0} is saved as draft."
+                  NotLive: "Version {1} of {0} is saved as draft, not active: it changes fields that the processes map. A developer first changes the .dmn file of the project the same way, maps the fields in its Business Rule Tasks and deploys it."
                   Unchanged: "The model equals version {1} of {0}, no new version was created."

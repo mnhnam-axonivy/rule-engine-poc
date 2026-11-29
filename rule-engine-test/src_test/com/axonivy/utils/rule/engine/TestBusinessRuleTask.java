@@ -109,8 +109,8 @@ class TestBusinessRuleTask {
 
   @Test
   void mappedEntryOfAStructuredResult_fillsTheChosenField(BpmClient client) {
-    // the element maps the entry product of the decision offer to in.nextStep; score is left empty
-    TestStore.store("mock-recommend", "offer", "amount");
+    // the element maps the column product of the decision offer to in.nextStep; score is left empty
+    storeRecommendation();
     MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"offer\":{\"product\":\"Lamp\",\"score\":0.5}}"));
 
     TestData result = run(client, "mappedStructure", sampleData());
@@ -150,7 +150,7 @@ class TestBusinessRuleTask {
   /** The element maps the entries of the structure to the fields of a nested data class. */
   @Test
   void structuredResult_fillsTheFieldsOfADataClass(BpmClient client) {
-    TestStore.store("mock-recommend", "offer", "amount");
+    storeRecommendation();
     MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"offer\":{\"product\":\"Lamp\",\"score\":0.5}}"));
 
     TestData result = run(client, "structuredResult", sampleData());
@@ -158,6 +158,39 @@ class TestBusinessRuleTask {
     assertThat(result.getErrorMessage()).isNull();
     assertThat(result.getRecommendation().getProduct()).isEqualTo("Lamp");
     assertThat(result.getRecommendation().getScore()).isEqualTo(0.5);
+  }
+
+  /**
+   * A table with several output columns, one of them named like the decision: each column goes to the field chosen
+   * for it. The decision as a whole is no row of the mask, so a column with its name is no whole result.
+   */
+  @Test
+  void columnNamedLikeItsDecision_fillsItsOwnField(BpmClient client) {
+    TestStore.store("mock-columns", TestStore.dmn("mock-columns", "discount", List.of("discount", "reason"), "amount"),
+        VersionSource.API, null);
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"discount\":{\"discount\":5,\"reason\":\"Gold customer\"}}"));
+
+    TestData result = run(client, "columns", sampleData());
+
+    assertThat(result.getErrorMessage()).isNull();
+    assertThat(result.getDiscount().intValue()).as("the column discount").isEqualTo(5);
+    assertThat(result.getNextStep()).as("the column reason").isEqualTo("Gold customer");
+  }
+
+  /** An element saved before its mask had a mapping maps nothing: it finds the fields by name, as it did then. */
+  @Test
+  void elementWithoutAnyMapping_findsTheFieldsByName(BpmClient client) {
+    TestStore.store("mock-legacy", "discount", "amount", "segment", "city");
+    MockDmnEngine.onEvaluate(call -> MockDmnEngine.results("{\"discount\":12.5}"));
+
+    TestData result = run(client, "legacy", sampleData());
+
+    assertThat(result.getErrorMessage()).isNull();
+    assertThat(result.getDiscount()).as("the result discount in in.discount").isEqualTo(12.5);
+    JsonNode input = MockDmnEngine.calls("evaluate").get(0).input();
+    assertThat(input.get("amount").asInt()).as("in.amount").isEqualTo(1500);
+    assertThat(input.get("segment").asString()).as("in.customer.segment").isEqualTo("GOLD");
+    assertThat(input.get("city").asString()).as("in.customer.address.city").isEqualTo("Zug");
   }
 
   @Test
@@ -387,6 +420,12 @@ class TestBusinessRuleTask {
     assertThat(result.getErrorMessage()).isNull();
     assertThat(MockDmnEngine.calls("validate")).as("the file of the project is not stored").isEmpty();
     assertThat(MockDmnEngine.calls("evaluate").get(0).input().propertyNames()).containsExactly("purchaseAmount");
+  }
+
+  /** The decision offer gives a structure of the columns product and score. */
+  private static void storeRecommendation() {
+    TestStore.store("mock-recommend", TestStore.dmn("mock-recommend", "offer", List.of("product", "score"), "amount"),
+        VersionSource.API, null);
   }
 
   static TestData run(BpmClient client, String signature, TestData data) {

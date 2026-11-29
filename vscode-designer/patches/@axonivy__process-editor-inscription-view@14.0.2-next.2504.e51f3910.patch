@@ -9,10 +9,10 @@ index 35659c1e3ffc089a21e406643c27795d277f2687..1c35a9e273eb888f03216e4ca12e2ab1
 +/*$vite$:1*/.configuration-mapping-row{display:grid;grid-template-columns:minmax(6rem,35%) minmax(0,1fr);align-items:center;gap:var(--size-2)}.configuration-mapping-name{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}.configuration-mapping-type{color:var(--N500);font-size:11px}.configuration-mapping-value{display:flex;flex-direction:column;gap:var(--size-1);min-width:0}.configuration-group-label{display:inline-flex;align-items:center;gap:var(--size-2)}.configuration-group-label .ivy{font-size:16px}.info-text p{white-space:pre-wrap}
 \ No newline at end of file
 diff --git a/lib/inscription-view.js b/lib/inscription-view.js
-index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..25a2949db091921578c017bcf7be925a5c3507c0 100644
+index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..0861648365355a9209ca6bed04c74a9e0a5b16ca 100644
 --- a/lib/inscription-view.js
 +++ b/lib/inscription-view.js
-@@ -3949,6 +3949,69 @@ function oo() {
+@@ -3949,6 +3949,111 @@ function oo() {
  		icon: w.Configuration
  	};
  }
@@ -30,11 +30,20 @@ index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..25a2949db091921578c017bcf7be925a
 +	let chosen = userConfig[condition.selectKey];
 +	return typeof chosen === "string" && chosen.split(",")[0].trim() === condition.value;
 +};
-+// The group of the multi-select that the other fields belong to shows the icon of a rule, a group of input or of
-+// output fields the icon of their direction. Other groups keep their plain name.
-+var rulesGroupIcon = (group, groups) => {
-+	let conditions = groups.flatMap((other) => other.widgets).map(rulesConditionOf).filter(Boolean);
-+	if (group.widgets.some((widget) => conditions.some((condition) => condition.selectKey === widget.configKey))) return w.Rule;
++// The multi-selects that other widgets of the mask belong to, once per answer of the server.
++var rulesSelectKeysCache = new WeakMap();
++var rulesSelectKeysOf = (groups) => {
++	let keys = rulesSelectKeysCache.get(groups);
++	if (!keys) {
++		keys = new Set(groups.flatMap((group) => group.widgets).map(rulesConditionOf).filter(Boolean).map((condition) => condition.selectKey));
++		rulesSelectKeysCache.set(groups, keys);
++	}
++	return keys;
++};
++// The group of such a multi-select shows the icon of a rule, a group of input or of output fields the icon of their
++// direction. Other groups keep their plain name.
++var rulesGroupIcon = (group, selectKeys) => {
++	if (group.widgets.some((widget) => selectKeys.has(widget.configKey))) return w.Rule;
 +	let names = group.widgets.map(rulesConditionOf).filter(Boolean).map((condition) => condition.name);
 +	if (names.length > 0 && names.every((name) => name.startsWith("input."))) return w.Download;
 +	if (names.length > 0 && names.every((name) => name.startsWith("output."))) return w.Upload;
@@ -65,24 +74,57 @@ index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..25a2949db091921578c017bcf7be925a
 +	}
 +	return type;
 +};
-+var rulesTypeProblem = (widget, expression, info) => {
++var rulesMessages = {
++	en: { input: "Type mismatch: {field} is {found}, the input needs {dmn}.", output: "Type mismatch: the result is {dmn}, {field} is {found}." },
++	de: { input: "Typ passt nicht: {field} ist {found}, die Eingabe braucht {dmn}.", output: "Typ passt nicht: Das Ergebnis ist {dmn}, {field} ist {found}." },
++	ja: { input: "型が一致しません: {field} は {found} ですが、入力には {dmn} が必要です。", output: "型が一致しません: 結果は {dmn} ですが、{field} は {found} です。" }
++};
++var rulesTypeProblem = (widget, expression, info, language) => {
 +	let required = rulesKindOf(widget.requiredType);
 +	let actual = required ? rulesFieldType(expression, info) : void 0;
 +	let kind = rulesKindOf(actual);
 +	if (!kind || kind === required) return void 0;
-+	let field = expression.trim(), dmn = rulesSimpleName(widget.requiredType), found = rulesSimpleName(actual);
-+	return widget.configKey.includes("].output.")
-+		? "Type mismatch: the result is " + dmn + ", " + field + " is " + found + "."
-+		: "Type mismatch: " + field + " is " + found + ", the input needs " + dmn + ".";
++	let texts = rulesMessages[String(language ?? "en").slice(0, 2)] ?? rulesMessages.en;
++	let text = widget.configKey.includes("].output.") ? texts.output : texts.input;
++	return text.replace("{field}", expression.trim()).replace("{found}", rulesSimpleName(actual)).replace("{dmn}", rulesSimpleName(widget.requiredType));
 +};
 +var rulesUseIn = () => {
 +	let { elementContext: e } = I();
 +	return z("meta/scripting/in", { context: e, location: "userConfig" }, { variables: [], types: {} }).data;
 +};
++// A mapping field of a choice: its name with the type below it, and the script field with a mismatch below it. Only
++// these rows ask for the types of the process data. An output needs a field, so it offers only the attribute browser.
++var RulesMappingRow = ({ widget: e }) => {
++	let { config: t, updateUserConfig: n } = ao(), { i18n: r } = O(), i = rulesUseIn();
++	let output = e.configKey.includes("].output.");
++	let problem = rulesTypeProblem(e, t.userConfig[e.configKey], i, r?.language);
++	return j("div", {
++		className: "configuration-mapping-row",
++		children: [j("div", {
++			className: "configuration-mapping-name",
++			children: [A(re, { children: e.label }), e.help && A("span", {
++				className: "configuration-mapping-type",
++				children: e.help
++			})]
++		}), j("div", {
++			className: "configuration-mapping-value",
++			children: [A(Z, {
++				type: e.requiredType || F.STRING,
++				value: t.userConfig[e.configKey] ?? "",
++				"aria-label": e.configKey,
++				onChange: (r) => n(e.configKey, r),
++				browsers: output ? ["attr"] : ["attr", "func", "type", "cms"]
++			}), problem && A(y, {
++				message: problem,
++				variant: "error"
++			})]
++		})]
++	});
++};
  var so = () => {
  	let { t: e } = O(), { config: t } = ao(), { context: n } = I(), r = z("meta/program/editor", {
  		context: n,
-@@ -3962,17 +4025,23 @@ var so = () => {
+@@ -3962,14 +4067,19 @@ var so = () => {
  			message: "No configuration needed",
  			variant: "info"
  		})
@@ -91,10 +133,10 @@ index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..25a2949db091921578c017bcf7be925a
 -		defaultOpen: t === 0,
 +	}) : r.map((e) => ({
 +		...e,
-+		icon: rulesGroupIcon(e, r),
++		icon: rulesGroupIcon(e, rulesSelectKeysOf(r)),
 +		conditional: e.widgets.some((n) => rulesConditionOf(n)),
 +		widgets: e.widgets.filter((n) => rulesIsShown(n, t.userConfig))
-+	})).filter((e) => e.widgets.length > 0).map((e, t) => /* @__PURE__ */ A(W, {
++	})).filter((e) => e.widgets.length > 0 && (!e.conditional || e.widgets.some((n) => rulesConditionOf(n)))).map((e, t) => /* @__PURE__ */ A(W, {
 +		label: rulesGroupLabel(e),
 +		defaultOpen: t === 0 || e.conditional,
  		path: "userConfig",
@@ -106,42 +148,11 @@ index 4ad96e18988e47aea16b4958c9acbf4eb063ef62..25a2949db091921578c017bcf7be925a
  	}, e.name)) });
  }, co = ({ widget: e }) => {
  	let { config: t, updateUserConfig: n } = ao();
-+	let rulesIn = rulesUseIn();
- 	if (lo(e)) {
- 		let t = e.text;
- 		if (e.multiline) {
-@@ -3989,6 +4058,34 @@ var so = () => {
+@@ -3988,6 +4098,7 @@ var so = () => {
+ 		});
  	}
  	if (uo(e)) {
++		if (rulesConditionOf(e)) return /* @__PURE__ */ A(RulesMappingRow, { widget: e });
  		let r = e.requiredType || F.STRING;
-+		let rulesProblem = rulesConditionOf(e) ? rulesTypeProblem(e, t.userConfig[e.configKey], rulesIn) : void 0;
-+		if (rulesConditionOf(e)) return /* @__PURE__ */ j("div", {
-+			className: "configuration-mapping-row",
-+			children: [/* @__PURE__ */ j("div", {
-+				className: "configuration-mapping-name",
-+				children: [/* @__PURE__ */ A(re, { children: e.label }), e.help && /* @__PURE__ */ A("span", {
-+					className: "configuration-mapping-type",
-+					children: e.help
-+				})]
-+			}), /* @__PURE__ */ j("div", {
-+				className: "configuration-mapping-value",
-+				children: [/* @__PURE__ */ A(Z, {
-+					type: r,
-+					value: t.userConfig[e.configKey] ?? "",
-+					"aria-label": e.configKey,
-+					onChange: (t) => n(e.configKey, t),
-+					browsers: [
-+						"attr",
-+						"func",
-+						"type",
-+						"cms"
-+					]
-+				}), rulesProblem && /* @__PURE__ */ A(y, {
-+					message: rulesProblem,
-+					variant: "error"
-+				})]
-+			})]
-+		});
  		return /* @__PURE__ */ j(k, { children: [
  			e.label && /* @__PURE__ */ A(re, { children: e.label }),
- 			/* @__PURE__ */ A(Z, {

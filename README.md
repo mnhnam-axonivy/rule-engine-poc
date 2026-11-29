@@ -202,22 +202,27 @@ Build the Portal with `mvn install -f portal-components` and `mvn verify -f port
   change the same model at the same moment are not coordinated.
 - **Dropdown**: the inscription API of 14.0.1 has no single-select and no button. The decision dropdown is the
   multi-select widget, the first selected entry is used.
-- **New DMN...**: without a change event, selecting the entry cannot generate the file at that moment.
-  The file is generated when an inscription mask of the project is opened the next time, or when the element
-  is executed. The selection switches to the generated decision through the config migrator of the element.
-- **Mapping by name only**: inputs and results are always found by name. A value that has to be prepared, or a
-  field with another name, is set in the process data before the element, for example in a Script. Input fields
-  and Output fields only describe a new DMN.
-- **Field picker**: fields are entered as field paths in text fields, until Core delivers a data picker.
+- **New DMN Rule**: a `.dmn` file is created in the menu of a project, Axon Ivy > New > DMN Rule of the VS Code
+  extension in `vscode-designer/`. The Business Rule Task only selects decisions of existing files.
+- **The mask needs the patched inscription view**: the inscription API builds the mask without the configuration of
+  the element, so its groups Input and Output hold the mapping fields of every decision of the project. The
+  inscription view of the extension in `vscode-designer/` shows those of the first selected decision only, and marks
+  process data of another type. The released Designer shows all of them. The patch is a stopgap until the inscription
+  API of Core can show a widget for one value of a select.
+- **Explicit mapping**: each input of the decision reads the process data chosen for it, a field or a calculation;
+  each result fills the field chosen for it. An input without process data stops the element, a result without a
+  field is not written. An element that maps nothing of its decision, e.g. one saved before the mask had a mapping,
+  finds the fields by name as before, and the Runtime Log says so.
 - **Model names**: the name of a model is the file name of the `.dmn` file.
 - **Packed projects**: an engine keeps a deployed project as its `.iar`; `Project.directory()` is then that file.
   `ProjectDmnFiles` reads the `.dmn` files from it as a zip (under `META-INF/ivy`), so the Business Rule Task and
-  the Portal find them on an engine as in the Designer. Writing a file (New DMN, `RuleEngine.export`)
-  needs the project folder of the Designer.
-- **Inputs of the version that answers**: the Business Rule Task evaluates the active version of the store, and
-  reads the inputs its decision needs, directly or through the decisions it requires, from the DMN file of that
-  version. A version activated in the Portal or through the API may need more than the `.dmn` file of the project,
-  e.g. a column a rule owner added; the task finds them in the process data by name.
+  the Portal find them on an engine as in the Designer. Writing a file (`RuleEngine.export`) needs the project
+  folder of the Designer.
+- **Rules change in the Portal, fields in the project**: a rule owner changes the rules of a model, its conditions
+  and their results. A version that also changes its fields, the decisions with the inputs they need and the results
+  they give, is stored as a draft and cannot go live from the Portal: the processes map the fields of the `.dmn` file
+  of the project. A developer changes that file the same way, maps the fields in the Business Rule Tasks and deploys;
+  then the version can be activated. Its row in the Portal says which fields it changes.
 - **The editor is a project of its own**: `rule-engine-editor` carries the KIE editor (11 MB), so a project that
   only evaluates rules does not. The browser never talks to the DMN engine, which has no authentication; the dialog
   checks and saves on the engine through the connector. Any process can use it, and the Portal shows it in an iframe

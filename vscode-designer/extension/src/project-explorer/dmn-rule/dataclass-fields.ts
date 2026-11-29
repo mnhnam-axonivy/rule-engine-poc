@@ -101,11 +101,18 @@ const simpleNameOf = (qualifiedName: string) => qualifiedName.substring(qualifie
 /** @returns the declared type without packages, e.g. List<Address> for List<com.acme.Address> */
 export const displayType = (type: string) => type.replace(/[\w$]+(\.[\w$]+)+/g, simpleNameOf);
 
-const findFiles = async (dir: string, extension: string) => {
+/** Where a file that cannot be read is reported, e.g. the log of the extension. */
+export type Problems = (message: string) => void;
+
+const findFiles = async (dir: string, extension: string, problems?: Problems) => {
   try {
     const files = await fs.promises.readdir(dir, { recursive: true });
     return files.filter(file => file.endsWith(extension)).map(file => path.join(dir, file));
-  } catch {
+  } catch (error) {
+    // a project without this folder has nothing to read
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      problems?.(`Cannot list the files of ${dir}: ${error}`);
+    }
     return [];
   }
 };
@@ -126,24 +133,40 @@ export const parseDataClass = (json: string, projectDir: string): DataClass | un
   };
 };
 
-/** @returns the data classes of the projects, read from their dataclass folders */
-const readDataClass = async (file: string, projectDir: string) => {
+const readDataClass = async (file: string, projectDir: string, problems?: Problems) => {
   try {
     const dataClass = parseDataClass(await fs.promises.readFile(file, 'utf-8'), projectDir);
     return dataClass ? [dataClass] : [];
-  } catch {
+  } catch (error) {
+    problems?.(`Cannot read the data class ${file}: ${error}`);
     return [];
   }
 };
 
-export const readDataClasses = async (projectDirs: string[]) => {
+/** @returns the data classes of the projects, read from their dataclass folders, in the order of the projects */
+export const readDataClasses = async (projectDirs: string[], problems?: Problems) => {
   const perProject = await Promise.all(
     projectDirs.map(async projectDir => {
-      const files = await findFiles(path.join(projectDir, DATACLASS_FOLDER), DATACLASS_EXTENSION);
-      return (await Promise.all(files.map(file => readDataClass(file, projectDir)))).flat();
+      const files = await findFiles(path.join(projectDir, DATACLASS_FOLDER), DATACLASS_EXTENSION, problems);
+      return (await Promise.all(files.map(file => readDataClass(file, projectDir, problems)))).flat();
     })
   );
   return perProject.flat();
+};
+
+/** @returns the Java sources of the projects by qualified name; the first project with a class wins */
+export const readJavaSources = async (projectDirs: string[], problems?: Problems) => {
+  const sources = new Map<string, string>();
+  for (const projectDir of projectDirs) {
+    const srcDir = path.join(projectDir, 'src');
+    for (const file of await findFiles(srcDir, '.java', problems)) {
+      const qualifiedName = path.relative(srcDir, file).slice(0, -'.java'.length).split(path.sep).join('.');
+      if (!sources.has(qualifiedName)) {
+        sources.set(qualifiedName, file);
+      }
+    }
+  }
+  return sources;
 };
 
 export const ruleFields = (dataClasses: DataClass[]): RuleField[] =>
@@ -158,14 +181,49 @@ export const ruleFields = (dataClasses: DataClass[]): RuleField[] =>
     }))
   );
 
-/** @returns the constants of a Java enum declared in the source, or undefined if the source is no enum */
+/**
+ * @returns the source without comments, and with the content of every string, text block and char literal removed,
+ *          so that a `//`, a bracket or a comma inside a literal is not read as code
+ */
+const codeOf = (source: string) => {
+  const code: string[] = [];
+  let i = 0;
+  while (i < source.length) {
+    const c = source[i] ?? '';
+    if (source.startsWith('//', i)) {
+      const end = source.indexOf('\n', i);
+      i = end < 0 ? source.length : end;
+    } else if (source.startsWith('/*', i)) {
+      const end = source.indexOf('*/', i + 2);
+      i = end < 0 ? source.length : end + 2;
+      code.push(' ');
+    } else if (source.startsWith('"""', i)) {
+      const end = source.indexOf('"""', i + 3);
+      i = end < 0 ? source.length : end + 3;
+      code.push('""');
+    } else if (c === '"' || c === "'") {
+      let end = i + 1;
+      while (end < source.length && source[end] !== c && source[end] !== '\n') {
+        end += source[end] === '\\' ? 2 : 1;
+      }
+      i = end + 1;
+      code.push(c, c);
+    } else {
+      code.push(c);
+      i++;
+    }
+  }
+  return code.join('');
+};
+
+/** @returns the constants of a Java enum declared in the source, or undefined if the source declares no such enum */
 export const enumConstants = (javaSource: string, simpleName: string) => {
-  const source = javaSource.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
+  const source = codeOf(javaSource);
   const start = new RegExp(`\\benum\\s+${simpleName.replace(/\$/g, '\\$')}\\b[^{]*\\{`).exec(source);
   if (!start) {
     return undefined;
   }
-  // the constants end at the first ';' or '}' outside of the arguments of a constant
+  // the constants end at the first ';' or '}' outside of the arguments and bodies of the constants
   const constants: string[] = [];
   let depth = 0;
   let current = '';
@@ -188,39 +246,76 @@ export const enumConstants = (javaSource: string, simpleName: string) => {
     }
     current += c;
   }
-  return constants;
+  // an enum without constants has no value a DMN could allow
+  return constants.length > 0 ? constants : undefined;
 };
 
-const readEnum = (projectDirs: string[], qualifiedName: string) => {
-  for (const projectDir of projectDirs) {
-    const source = path.join(projectDir, 'src', ...qualifiedName.split('.')) + '.java';
-    if (fs.existsSync(source)) {
-      return enumConstants(fs.readFileSync(source, 'utf-8'), simpleNameOf(qualifiedName));
-    }
+const readEnum = async (file: string, qualifiedName: string, problems?: Problems) => {
+  try {
+    return enumConstants(await fs.promises.readFile(file, 'utf-8'), simpleNameOf(qualifiedName));
+  } catch (error) {
+    problems?.(`Cannot read the Java source ${file}: ${error}`);
+    return undefined;
   }
-  return undefined;
+};
+
+/** @returns every type name the declared types refer to, also through the fields of data classes */
+const referencedTypes = (declaredTypes: string[], dataClasses: Map<string, DataClass>) => {
+  const names = new Set<string>();
+  const visit = (declared: string) => {
+    for (const name of declared.match(/[\w$.]+/g) ?? []) {
+      if (!names.has(name)) {
+        names.add(name);
+        dataClasses.get(name)?.fields.forEach(field => visit(field.type));
+      }
+    }
+  };
+  declaredTypes.forEach(visit);
+  return [...names];
 };
 
 /**
  * Maps the declared types of data class fields to DMN types, like the generator of the rule engine maps Java types:
  * a data class becomes a structure of its fields, an enum the list of its constants, a list a collection.
  */
-export class DmnTypeMapper {
-  private readonly dataClasses = new Map<string, DataClass>();
-  private readonly structureNames = new Map<string, string>();
-  private readonly enumOf: (qualifiedName: string) => string[] | undefined;
+/** @returns the data classes by qualified name: the first one with a name wins */
+const byQualifiedName = (dataClasses: DataClass[]) => {
+  const byName = new Map<string, DataClass>();
+  dataClasses.forEach(dataClass => {
+    if (!byName.has(dataClass.qualifiedName)) {
+      byName.set(dataClass.qualifiedName, dataClass);
+    }
+  });
+  return byName;
+};
 
+export class DmnTypeMapper {
+  private readonly dataClasses: Map<string, DataClass>;
+  private readonly structureNames = new Map<string, string>();
+  /** The constants of each type asked for, also the answer "no enum", so that a type is looked up once. */
+  private readonly enums = new Map<string, string[] | undefined>();
+  /** The structures of data classes that no path cut short: the same wherever they are used. */
+  private readonly structures = new Map<string, DmnType>();
+  private readonly enumOf: (qualifiedName: string) => string[] | undefined;
+  private cuts = 0;
+
+  /** @param dataClasses the first data class with a qualified name wins, e.g. the one of the project of the rule */
   constructor(dataClasses: DataClass[], enumOf: (qualifiedName: string) => string[] | undefined) {
     this.enumOf = enumOf;
-    dataClasses.forEach(dataClass => {
-      if (!this.dataClasses.has(dataClass.qualifiedName)) {
-        this.dataClasses.set(dataClass.qualifiedName, dataClass);
-      }
-    });
+    this.dataClasses = byQualifiedName(dataClasses);
   }
 
-  static forProjects(dataClasses: DataClass[], projectDirs: string[]) {
-    return new DmnTypeMapper(dataClasses, qualifiedName => readEnum(projectDirs, qualifiedName));
+  /**
+   * Reads the enums that the declared types can refer to, each once and in parallel, so that mapping the types
+   * touches no file.
+   */
+  static async forProjects(dataClasses: DataClass[], projectDirs: string[], declaredTypes: string[], problems?: Problems) {
+    const sources = await readJavaSources(projectDirs, problems);
+    const candidates = referencedTypes(declaredTypes, byQualifiedName(dataClasses)).filter(name => sources.has(name));
+    const enums = new Map(
+      await Promise.all(candidates.map(async name => [name, await readEnum(sources.get(name) ?? '', name, problems)] as const))
+    );
+    return new DmnTypeMapper(dataClasses, qualifiedName => enums.get(qualifiedName));
   }
 
   toDmnType(declared: string, path: string[] = []): DmnType {
@@ -254,7 +349,10 @@ export class DmnTypeMapper {
     if (dataClass) {
       return this.structure(dataClass, path);
     }
-    const constants = this.enumOf(type);
+    if (!this.enums.has(type)) {
+      this.enums.set(type, this.enumOf(type));
+    }
+    const constants = this.enums.get(type);
     if (constants) {
       return { kind: 'enumeration', name: this.typeName(type), values: constants };
     }
@@ -262,15 +360,28 @@ export class DmnTypeMapper {
   }
 
   private structure(dataClass: DataClass, path: string[]): DmnType {
-    if (path.includes(dataClass.qualifiedName) || path.length >= MAX_DEPTH || dataClass.fields.length === 0) {
+    const known = this.structures.get(dataClass.qualifiedName);
+    if (known) {
+      return known;
+    }
+    if (dataClass.fields.length === 0) {
+      return DmnTypes.ANY;
+    }
+    if (path.includes(dataClass.qualifiedName) || path.length >= MAX_DEPTH) {
+      this.cuts++;
       return DmnTypes.ANY; // recursive data structures end here
     }
+    const cutsBefore = this.cuts;
     const nested = [...path, dataClass.qualifiedName];
-    return {
+    const structure: DmnType = {
       kind: 'structure',
       name: this.typeName(dataClass.qualifiedName),
       fields: dataClass.fields.map(field => ({ name: field.name, type: this.toDmnType(field.type, nested) }))
     };
+    if (this.cuts === cutsBefore) {
+      this.structures.set(dataClass.qualifiedName, structure);
+    }
+    return structure;
   }
 
   /** Names of the structures and enums, so two classes with the same simple name stay apart. */

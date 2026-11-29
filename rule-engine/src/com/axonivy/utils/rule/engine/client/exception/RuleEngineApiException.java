@@ -20,6 +20,8 @@ public class RuleEngineApiException extends RuleEngineException {
   public static final String INVALID_STATE = "INVALID_STATE";
   public static final String INVALID_REQUEST = "INVALID_REQUEST";
   public static final String EVALUATION_FAILED = "EVALUATION_FAILED";
+  /** A version changes fields that processes map, so it cannot go live. */
+  public static final String FIELDS_CHANGED = "FIELDS_CHANGED";
   public static final String UNAUTHORIZED = "UNAUTHORIZED";
   public static final String UNKNOWN = "UNKNOWN";
 

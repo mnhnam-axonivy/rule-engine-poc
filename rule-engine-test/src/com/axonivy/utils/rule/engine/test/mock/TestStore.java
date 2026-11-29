@@ -32,6 +32,21 @@ public final class TestStore {
         .build());
   }
 
+  /** @return a model whose decision gives a structure: its table has an output column per name of the columns */
+  public static String dmn(String model, String decision, List<String> columns, String... inputs) {
+    var outputs = new StringBuilder();
+    for (String column : columns) {
+      outputs.append("""
+                <output id="_output_%1$s" name="%1$s"/>
+          """.formatted(column));
+    }
+    String table = """
+              <decisionTable id="_table_%s">
+          %s      </decisionTable>
+          """.formatted(decision, outputs);
+    return dmn(model, decision, inputs).replace("  </decision>", table + "  </decision>");
+  }
+
   public static String dmn(String model, String decision, String... inputs) {
     var inputData = new ArrayList<String>();
     var requirements = new ArrayList<String>();

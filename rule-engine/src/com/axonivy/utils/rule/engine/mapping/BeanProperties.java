@@ -5,6 +5,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -46,9 +47,30 @@ public final class BeanProperties {
     }
   }
 
+  /** The properties of a class, found once: reflection on every field of a path for every evaluation is costly. */
+  private static final ClassValue<Map<String, Property>> PROPERTIES = new ClassValue<>() {
+    @Override
+    protected Map<String, Property> computeValue(Class<?> type) {
+      return Collections.unmodifiableMap(scan(type));
+    }
+  };
+
   private BeanProperties() {}
 
+  /** @return the properties of the class, in the order of its fields; the list cannot be changed */
   public static List<Property> of(Class<?> beanClass) {
+    return List.copyOf(PROPERTIES.get(beanClass).values());
+  }
+
+  public static Optional<Property> find(Class<?> beanClass, String name) {
+    return Optional.ofNullable(PROPERTIES.get(beanClass).get(name));
+  }
+
+  public static Map<String, Property> byName(Class<?> beanClass) {
+    return PROPERTIES.get(beanClass);
+  }
+
+  private static LinkedHashMap<String, Property> scan(Class<?> beanClass) {
     var properties = new LinkedHashMap<String, Property>();
     // declared fields first: they define the order a developer expects
     for (Class<?> type : hierarchy(beanClass)) {
@@ -64,17 +86,7 @@ public final class BeanProperties {
     for (Method method : beanClass.getMethods()) {
       propertyName(method).ifPresent(name -> properties.putIfAbsent(name, property(beanClass, name, method)));
     }
-    return new ArrayList<>(properties.values());
-  }
-
-  public static Optional<Property> find(Class<?> beanClass, String name) {
-    return of(beanClass).stream().filter(property -> property.name().equals(name)).findFirst();
-  }
-
-  public static Map<String, Property> byName(Class<?> beanClass) {
-    var byName = new LinkedHashMap<String, Property>();
-    of(beanClass).forEach(property -> byName.put(property.name(), property));
-    return byName;
+    return properties;
   }
 
   private static Property property(Class<?> beanClass, String name, Method getter) {

@@ -148,6 +148,17 @@
         </p:column>
         <p:column headerText="#{ivy.cms.co(cmsPath.concat('ChangeDescription'))}" styleClass="rule-description-column">
           <h:outputText value="#{version.description}" />
+          <h:panelGroup layout="block" styleClass="rule-field-changes flex gap-2 mt-2 text-orange-700" rendered="#{not empty version.fieldChanges}">
+            <i class="ti ti-alert-triangle" aria-hidden="true" />
+            <div>
+              <div>#{ivy.cms.co(cmsPath.concat('FieldChanges'))}</div>
+              <ul class="m-0 pl-3">
+                <ui:repeat value="#{version.fieldChanges}" var="change">
+                  <li><h:outputText value="#{change}" /></li>
+                </ui:repeat>
+              </ul>
+            </div>
+          </h:panelGroup>
         </p:column>
         <p:column headerText="#{ivy.cms.co('/ch.ivy.addon.portalkit.ui.jsf/common/action')}" styleClass="rule-actions-column text-center">
           <p:commandButton id="open-version" icon="ti ti-pencil" title="#{ivy.cms.co(cmsPath.concat('OpenVersion'))}"
@@ -156,8 +167,10 @@
             action="#{ruleManagementBean.editVersion(version)}" process="@this"
             update=":#{cc.clientId}:rule-management :#{cc.clientId}:rule-management-messages"
             oncomplete="PF('ruleVersionsDialog').hide()" />
-          <p:commandButton id="activate-version" icon="ti ti-player-play" title="#{ivy.cms.co(cmsPath.concat('Activate'))}"
-            ariaLabel="#{ivy.cms.co(cmsPath.concat('Activate'))}" rendered="#{version.status ne 'ACTIVE'}"
+          <p:commandButton id="activate-version" icon="ti ti-player-play"
+            title="#{ivy.cms.co(cmsPath.concat(empty version.fieldChanges ? 'Activate' : 'ActivateRefused'))}"
+            ariaLabel="#{ivy.cms.co(cmsPath.concat(empty version.fieldChanges ? 'Activate' : 'ActivateRefused'))}"
+            rendered="#{version.status ne 'ACTIVE'}" disabled="#{not empty version.fieldChanges}"
             styleClass="rounded-button portal-icon-btn portal-icon-btn--sm portal-icon-btn--plain"
             action="#{ruleManagementBean.activate(version)}" process="@this"
             update="@form :#{cc.clientId}:rule-management" />

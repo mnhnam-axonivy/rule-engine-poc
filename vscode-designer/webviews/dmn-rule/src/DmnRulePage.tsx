@@ -1,10 +1,10 @@
 import { Button, Flex, Message, Spinner } from '@axonivy/ui-components';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HOST_EXTENSION } from 'vscode-messenger-common';
 import type { Messenger } from 'vscode-messenger-webview';
 import { FieldList, type FieldRow } from './FieldList';
-import { DmnRuleApplyRequest, DmnRuleInitRequest, DmnRuleSkipNotification, type DmnRuleInit, type RuleField } from './protocol';
+import { DmnRuleApplyRequest, DmnRuleInitRequest, DmnRuleSkipNotification, type DmnRuleInit } from './protocol';
 
 const chosenIds = (rows: FieldRow[]) => rows.flatMap(row => (row.field ? [row.field.id] : []));
 
@@ -21,6 +21,7 @@ export const DmnRulePage = ({ messenger }: { messenger: Messenger }) => {
   useEffect(() => {
     messenger.sendRequest(DmnRuleInitRequest, HOST_EXTENSION).then(setInit);
   }, [messenger]);
+  const taken = useMemo(() => new Set([...chosenIds(inputs), ...chosenIds(outputs)]), [inputs, outputs]);
 
   if (!init) {
     return (
@@ -30,8 +31,6 @@ export const DmnRulePage = ({ messenger }: { messenger: Messenger }) => {
     );
   }
 
-  const taken = new Set([...chosenIds(inputs), ...chosenIds(outputs)]);
-  const isTaken = (field: RuleField) => taken.has(field.id);
   const addRow = (rows: FieldRow[], setRows: (rows: FieldRow[]) => void) => () => {
     const key = nextKeyRef.current++;
     setRows([...rows, { key, field: null }]);
@@ -83,7 +82,7 @@ export const DmnRulePage = ({ messenger }: { messenger: Messenger }) => {
         onChange={setInputs}
         focusKey={focusKey}
         onAdd={addRow(inputs, setInputs)}
-        isTaken={isTaken}
+        taken={taken}
       />
       <FieldList
         title={t('outputs')}
@@ -93,7 +92,7 @@ export const DmnRulePage = ({ messenger }: { messenger: Messenger }) => {
         onChange={setOutputs}
         focusKey={focusKey}
         onAdd={addRow(outputs, setOutputs)}
-        isTaken={isTaken}
+        taken={taken}
       />
       {error && <Message variant='error' message={error} />}
       <Flex gap={2}>

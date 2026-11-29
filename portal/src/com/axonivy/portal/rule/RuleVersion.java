@@ -1,6 +1,7 @@
 package com.axonivy.portal.rule;
 
 import java.io.Serializable;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -9,7 +10,7 @@ import java.util.Map;
  */
 public record RuleVersion(String model, int version, String status, String source, String author, String description,
     String createdAt, String effectiveDate, String activatedBy, Integer previousVersion,
-    Boolean created) implements Serializable {
+    Boolean created, List<String> fieldChanges) implements Serializable {
 
   public static final String ACTIVE = "ACTIVE";
 
@@ -26,6 +27,7 @@ public record RuleVersion(String model, int version, String status, String sourc
     String ACTIVATED_BY = "activatedBy";
     String PREVIOUS_VERSION = "previousVersion";
     String CREATED = "created";
+    String FIELD_CHANGES = "fieldChanges";
   }
 
   public static RuleVersion of(Map<String, Object> version) {
@@ -41,7 +43,8 @@ public record RuleVersion(String model, int version, String status, String sourc
         RuleModel.text(version.get(Field.EFFECTIVE_DATE)),
         RuleModel.text(version.get(Field.ACTIVATED_BY)),
         RuleModel.number(version.get(Field.PREVIOUS_VERSION)),
-        version.get(Field.CREATED) instanceof Boolean flag ? flag : null);
+        version.get(Field.CREATED) instanceof Boolean flag ? flag : null,
+        version.get(Field.FIELD_CHANGES) instanceof List<?> changes ? changes.stream().map(String::valueOf).toList() : List.of());
   }
 
   public boolean isActive() {

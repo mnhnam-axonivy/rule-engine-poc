@@ -23,9 +23,9 @@ Dialogs:
                 Page03Title: Set up and run your first decision
                 Page03Desc: Start the DMN engine, run the demo process and look at the versions it stored.
                 Page04Title: Use an existing DMN decision
-                Page04Desc: Select a decision of a .dmn file of your project. Inputs and results are found by name, and a Script before the element prepares the values.
+                Page04Desc: Select a decision of a .dmn file of your project and map its inputs and results to your process data.
                 Page05Title: Create a new DMN from scratch
-                Page05Desc: No .dmn file yet? Start from your process data. The element generates the decision table, you name it and fill in the rules.
+                Page05Desc: No .dmn file yet? New DMN Rule in the menu of the project generates the decision table from fields of your data classes, you fill in the rules.
                 Page06Title: Change rules without deployment
                 Page06Desc: Edit a rule and see it live with the next run. Versions, which version decided, and rollback.
                 Page07Title: Edit rules in the Portal

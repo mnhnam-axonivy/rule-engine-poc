@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -18,6 +19,7 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 
 import com.axonivy.utils.rule.engine.RuleEngineConfig.Var;
+import com.axonivy.utils.rule.engine.api.Message;
 import com.axonivy.utils.rule.engine.api.ModelVersion;
 import com.axonivy.utils.rule.engine.api.RegisterVersionRequest;
 import com.axonivy.utils.rule.engine.api.VersionSource;
@@ -107,12 +109,12 @@ class RuleEngineContainerTest {
   }
 
   /**
-   * In the Portal a rule owner adds an input the .dmn file of the project does not have. The same data, the same
-   * process, no deployment: it is decided otherwise.
+   * In the Portal a rule owner adds an input the .dmn file of the project does not have. No process maps it: the
+   * version is stored as a draft, does not go live, and the same data is decided as before.
    */
   @Test
   @SuppressWarnings("unchecked")
-  void inputAddedInThePortal_decidesTheSameDataOtherwise(BpmClient client) throws IOException {
+  void inputAddedInThePortal_staysADraft(BpmClient client) throws IOException {
     TestData before = TestBusinessRuleTask.run(client, "demoDiscount", TestBusinessRuleTask.sampleData());
     assertThat(before.getErrorMessage()).isNull();
     assertThat(before.getDiscount().intValue()).as("Silver, 1500: every large purchase").isEqualTo(10);
@@ -122,24 +124,20 @@ class RuleEngineContainerTest {
     var saved = RuleManagement.save("discount", withSegment, "admin", "Customers of the segment GOLD", true);
     assertThat(saved.error()).as("the DMN engine refused the model").isNull();
     var version = (Map<String, Object>) saved.result();
-    assertThat(version).containsEntry("status", "ACTIVE").containsEntry("source", "PORTAL").containsEntry("author", "admin");
+    assertThat(version).containsEntry("status", "DRAFT").containsEntry("source", "PORTAL");
+    assertThat((List<String>) version.get("fieldChanges")).contains("the decision 'discount' has the new input 'segment'");
 
-    var afterExecution = TestBusinessRuleTask.execute(client, "demoDiscount", TestBusinessRuleTask.sampleData());
-    TestData after = afterExecution.subResult().param("data", TestData.class);
-    assertThat(after.getErrorMessage()).isNull();
-    assertThat(after.getDiscount().intValue()).as("segment GOLD, read from in.customer.segment").isEqualTo(25);
-    assertThat(TestBusinessRuleTask.decidedBy(afterExecution, "discount")).isEqualTo(version.get("version"));
-    RuleEngine.rollback("discount", "admin");
+    TestData after = TestBusinessRuleTask.run(client, "demoDiscount", TestBusinessRuleTask.sampleData());
+    assertThat(after.getDiscount().intValue()).as("decided by the version of the project").isEqualTo(10);
   }
 
   /**
-   * A rule owner adds the input customer and a key account rule at the top of the table. The invoice has a field
-   * customer, which the file of the project does not read. The same invoice, the same process, no deployment: it
-   * costs less.
+   * A rule owner adds the input customer and a key account rule at the top of the table. The demo process does not
+   * map customer: the version stays a draft and the invoice keeps its price.
    */
   @Test
   @SuppressWarnings("unchecked")
-  void keyAccountAddedInThePortal_pricesTheSameInvoiceLower(BpmClient client) throws IOException {
+  void keyAccountAddedInThePortal_staysADraft(BpmClient client) throws IOException {
     assertThat(TestInvoicePricing.price(client, InvoiceSamples.standard()).getDiscountReason()).isEqualTo("Silver customer");
 
     String keyAccount = Files.readString(Project.current().directory()
@@ -147,23 +145,33 @@ class RuleEngineContainerTest {
     var saved = RuleManagement.save(DEMO, keyAccount, "admin", "Key account discount for Bluebird Architects", true);
     assertThat(saved.error()).as("the DMN engine refused the model").isNull();
     var version = (Map<String, Object>) saved.result();
-    try {
-      var execution = TestInvoicePricing.execute(client, InvoiceSamples.standard());
-      Invoice invoice = execution.subResult().param("invoice", Invoice.class);
-      assertThat(execution.subResult().param("errorMessage", String.class)).isNullOrEmpty();
-      assertThat(invoice.getDiscountReason()).isEqualTo("Key account: framework contract");
-      assertThat(invoice.getDiscountPercent()).isEqualByComparingTo("10");
-      assertThat(invoice.getTotal()).isEqualByComparingTo("8280.00");
-      assertThat(TestBusinessRuleTask.decidedBy(execution, DEMO)).isEqualTo(version.get("version"));
+    assertThat(version).containsEntry("status", "DRAFT");
+    assertThat((List<String>) version.get("fieldChanges")).contains("the decision 'discount' has the new input 'customer'");
 
-      Invoice other = InvoiceSamples.standard();
-      other.setCustomer("Another customer");
-      assertThat(TestInvoicePricing.price(client, other).getDiscountReason()).isEqualTo("Silver customer");
-    } finally {
-      RuleEngine.rollback(DEMO, "admin");
-    }
-    assertThat(TestInvoicePricing.price(client, InvoiceSamples.standard()).getTotal()).as("rolled back")
-        .isEqualByComparingTo("9016.00");
+    assertThat(TestInvoicePricing.price(client, InvoiceSamples.standard()).getTotal()).isEqualByComparingTo("9016.00");
+  }
+
+  /**
+   * A file of New DMN Rule of vscode-designer, with an enum, a nested data class, a list and several outputs: the DMN
+   * engine finds no error and evaluates its placeholder rule. Its test there checks that the generator still writes it.
+   */
+  @Test
+  @SuppressWarnings("unchecked")
+  void generatedDmn_isValidAndRunsInTheDmnEngine() throws IOException {
+    String dmn = Files.readString(Project.current().directory().getParent()
+        .resolve("vscode-designer/extension/src/project-explorer/dmn-rule/fixtures/generated-rule.dmn"));
+    assertThat(RuleEngine.client().validate(dmn).messages()).extracting(Message::severity).doesNotContain(Message.ERROR);
+
+    ModelDeployer.register(RuleEngine.client(), VersionStore.current(), "generated-rule",
+        RegisterVersionRequest.builder().content(dmn).source(VersionSource.API).build());
+    var input = Map.<String, Object>of(
+        "customer", Map.of("segment", "GOLD", "tags", List.of("b2b"), "address", Map.of("city", "Zug", "zip", 6300)),
+        "amount", 1500,
+        "orderDate", "2026-11-29");
+    var result = (Map<String, Object>) RuleEngine.evaluate("generated-rule", "generated_rule", input).results()
+        .get("generated_rule");
+    assertThat(result).as("the placeholder rule").containsEntry("discount", 0).containsEntry("reason", "")
+        .containsEntry("upgrade", "GOLD");
   }
 
   /** The story of the demo: a rule owner changes a cell, the same invoice is priced otherwise, and back. */

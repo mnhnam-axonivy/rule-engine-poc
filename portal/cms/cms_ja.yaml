@@ -768,6 +768,7 @@ ch.ivy.addon.portalkit.ui.jsf:
     RuleManagement:
       Activate: "有効化"
       ActivatePending: "バージョン {0} を有効化"
+      ActivateRefused: "有効化できません: プロセスがマッピングするフィールドを変更します"
       Activated: "有効化日時"
       ActiveVersion: "有効なバージョン"
       Author: "作成者"
@@ -776,6 +777,7 @@ ch.ivy.addon.portalkit.ui.jsf:
       Decisions: "デシジョン"
       Description: "Axon Ivy Rules Engine のビジネスルール（DMN デシジョンテーブル）です。保存するたびに新しいバージョンが作成され、このアプリケーションに保存されます。ここで保存したバージョンがデプロイによって置き換えられることはありません。"
       Edit: "編集"
+      FieldChanges: "有効化できません。プロセスがマッピングするフィールドを変更します。開発者がまずプロジェクトの .dmn ファイルを同じように変更し、Business Rule Task でフィールドをマッピングしてデプロイする必要があります。"
       FileOfProject: "{1} プロジェクトの {0}"
       KeepActive: "バージョン {0} を維持"
       KeepActiveHint: "アプリケーションのバージョン {0} を廃止します。有効なバージョンはそのまま使われます。"

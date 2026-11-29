@@ -44,4 +44,17 @@ public final class FeelNames {
     var result = name.toString();
     return isReserved(result) ? result + RESERVED_SUFFIX : result;
   }
+
+  /**
+   * @return the field name a FEEL name was derived from, e.g. <code>function</code> for <code>function_</code>
+   */
+  public static String toFieldName(String feelName) {
+    if (feelName != null && feelName.endsWith(RESERVED_SUFFIX)) {
+      var stripped = feelName.substring(0, feelName.length() - RESERVED_SUFFIX.length());
+      if (isReserved(stripped)) {
+        return stripped;
+      }
+    }
+    return feelName;
+  }
 }

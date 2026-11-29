@@ -1,7 +1,9 @@
 import path from 'path';
 import type { ExtensionContext } from 'vscode';
-import { l10n, Uri, workspace } from 'vscode';
+import { l10n, RelativePattern, Uri, workspace } from 'vscode';
+import { extensionLogOutputChannel } from '../../base/extension-output-channel';
 import { logErrorMessage } from '../../base/logging-util';
+import { IvyEngineManager } from '../../engine/engine-manager';
 import { type AddCommandSelectionContext } from '../ivy-project-explorer';
 import {
   type InputStep,
@@ -28,13 +30,65 @@ const projectSelection = (projectPath: string): ProjectSelection => ({
 
 const dmnRuleUri = (projectPath: string, name: string) => Uri.joinPath(Uri.file(projectPath), DMN_FOLDER, `${name}${DMN_EXTENSION}`);
 
-const exists = (uri: Uri) =>
-  workspace.fs.stat(uri).then(
-    () => true,
-    () => false
-  );
+const sameDirectory = (a: string, b: string) => {
+  const normalize = (dir: string) => (process.platform === 'win32' ? path.resolve(dir).toLowerCase() : path.resolve(dir));
+  return normalize(a) === normalize(b);
+};
+
+/**
+ * @returns the directory of the project and of the projects it requires, its own first: the data classes the rule can
+ *          use, as the engine resolves them. Without an engine, the project alone.
+ */
+const projectWithRequired = async (projectPath: string) => {
+  try {
+    const projects = (await IvyEngineManager.instance.projects(true)) ?? [];
+    const byId = new Map(projects.map(project => [project.id.id, project]));
+    const start = projects.find(project => sameDirectory(project.projectDirectory, projectPath));
+    const dirs = [projectPath];
+    const queue = start ? [start] : [];
+    const seen = new Set(queue.map(project => project.id.id));
+    for (let project = queue.shift(); project; project = queue.shift()) {
+      for (const dependency of project.dependencies) {
+        const required = byId.get(dependency.id);
+        if (required && !seen.has(required.id.id)) {
+          seen.add(required.id.id);
+          queue.push(required);
+          // a packed project has no data class files to read
+          if (!required.id.isIar && required.projectDirectory) {
+            dirs.push(required.projectDirectory);
+          }
+        }
+      }
+    }
+    return dirs;
+  } catch (error) {
+    extensionLogOutputChannel.warn(
+      `The projects that ${projectPath} requires are unknown, only its own data classes are offered: ${error}`
+    );
+    return [projectPath];
+  }
+};
+
+/** @returns a .dmn file of that name in any folder of the projects: the Business Rule Task sees only one model of a name */
+const existingRule = async (projectDirs: string[], name: string) => {
+  for (const dir of projectDirs) {
+    const pattern = new RelativePattern(Uri.file(dir), `**/${name}${DMN_EXTENSION}`);
+    const [found] = await workspace.findFiles(pattern, '**/{target,node_modules}/**', 1);
+    if (found) {
+      return found;
+    }
+  }
+  return undefined;
+};
 
 export const addNewDmnRule = async (context: ExtensionContext, selectionContext: AddCommandSelectionContext) => {
+  const required = new Map<string, Promise<string[]>>();
+  const projectDirsOf = (projectPath: string) => {
+    const known = required.get(projectPath) ?? projectWithRequired(projectPath);
+    required.set(projectPath, known);
+    return known;
+  };
+
   const validateName = async (typed: string) => {
     const name = dmnRuleName(typed);
     if (!isValidDmnRuleName(name)) {
@@ -42,8 +96,12 @@ export const addNewDmnRule = async (context: ExtensionContext, selectionContext:
         'Only letters, digits, "-", "_" and "." are allowed -- Must start with a letter or digit -- No spaces -- Cannot be empty'
       );
     }
-    if (state.project && (await exists(dmnRuleUri(state.project.path, name)))) {
-      return l10n.t('A DMN rule with this name already exists in this project.');
+    const existing = state.project ? await existingRule(await projectDirsOf(state.project.path), name) : undefined;
+    if (existing) {
+      return l10n.t(
+        'A DMN rule with this name already exists: {0}. Choose another name, the Business Rule Task sees only one of them.',
+        workspace.asRelativePath(existing)
+      );
     }
     return undefined;
   };
@@ -113,5 +171,5 @@ export const addNewDmnRule = async (context: ExtensionContext, selectionContext:
   const uri = dmnRuleUri(state.project.path, name);
   await workspace.fs.createDirectory(Uri.joinPath(Uri.file(state.project.path), DMN_FOLDER));
   await workspace.fs.writeFile(uri, new TextEncoder().encode(dmnRuleTemplate(name)));
-  openDmnRulePanel(context, { model: name, uri, projectDirs: selectionContext.existingIvyProjects });
+  openDmnRulePanel(context, { model: name, uri, projectDirs: await projectDirsOf(state.project.path) });
 };

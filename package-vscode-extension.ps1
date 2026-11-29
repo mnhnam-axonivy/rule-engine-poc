@@ -8,9 +8,9 @@
   VS Code uses the installed version after "Developer: Reload Window". Without the command line "code", install the
   package with "Extensions: Install from VSIX..." in VS Code.
 
-  The extension needs Node.js 24.11 or newer and pnpm 12.20.0. If the Node.js on the PATH is older, a portable
-  Node.js is downloaded once into vscode-designer\.tools, where pnpm is installed too. Nothing is installed on the
-  system, and the PATH changes only while this script runs.
+  The extension needs Node.js 24.11 or newer and pnpm 12.20.0. If the Node.js on the PATH is older, or has no npm
+  next to it, a portable Node.js is downloaded once into vscode-designer\.tools, where pnpm is installed too. Nothing
+  is installed on the system, and the PATH changes only while this script runs.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\package-vscode-extension.ps1
@@ -69,10 +69,14 @@ function Resolve-NodeDirectory {
   $node = Get-Command node -ErrorAction SilentlyContinue
   if ($node) {
     $version = [version]((& $node.Source -v).Trim().TrimStart('v'))
-    if ($version -ge $MinimumNodeVersion -and (Test-Path (Join-Path (Split-Path $node.Source) 'npm.cmd'))) {
+    if ($version -lt $MinimumNodeVersion) {
+      Write-Host "Node.js $version on the PATH is older than $MinimumNodeVersion."
+    } elseif (-not (Test-Path (Join-Path (Split-Path $node.Source) 'npm.cmd'))) {
+      # e.g. a shim of nvm, volta or scoop: its npm is elsewhere
+      Write-Host "Node.js $version on the PATH has no npm.cmd next to it."
+    } else {
       return Split-Path $node.Source
     }
-    Write-Host "Node.js $version on the PATH is older than $MinimumNodeVersion."
   }
   return Install-PortableNode
 }

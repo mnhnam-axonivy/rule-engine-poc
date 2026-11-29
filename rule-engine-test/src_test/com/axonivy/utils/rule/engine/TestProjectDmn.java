@@ -15,9 +15,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
+import com.axonivy.utils.rule.engine.dmn.FieldChanges;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.program.internal.Conf;
 import com.axonivy.utils.rule.engine.program.internal.RuleTaskEditor;
+import com.axonivy.utils.rule.engine.test.mock.TestStore;
 
 import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.environment.IvyTest;
@@ -178,6 +180,22 @@ class TestProjectDmn {
         .as("a table with several output columns gives the entries of a structure")
         .isEqualTo("nextStep (string), fourEyes (boolean)");
     assertThat(DmnModelInfo.describeOutputs(info.decision("dueDate").orElseThrow())).isEqualTo("dueDate (date)");
+  }
+
+  /** The fields that processes map: the decisions, the inputs they need and the results they give, with their types. */
+  @Test
+  void fieldChanges_ofAVersionAgainstTheFileOfTheProject() {
+    String file = ProjectDmnFiles.load(ProjectDmnFiles.find(Project.current(), "discount").orElseThrow()).content();
+    DmnModelInfo project = DmnModelInfo.parse(file);
+
+    assertThat(FieldChanges.between(project, DmnModelInfo.parse(file.replace("<text>15</text>", "<text>30</text>"))))
+        .as("a rule is no field").isEmpty();
+    assertThat(FieldChanges.between(project, DmnModelInfo.parse(TestStore.dmn("discount", "discount", "purchaseAmount", "segment"))))
+        .contains("the decision 'discount' has the new input 'segment'")
+        .contains("the decision 'discount' no longer has the input 'country'")
+        .contains("the input 'purchaseAmount' of the decision 'discount' changes from number to Any");
+    assertThat(FieldChanges.between(project, DmnModelInfo.parse(TestStore.dmn("discount", "other", "purchaseAmount"))))
+        .containsExactly("the decision 'discount' is gone", "the decision 'other' is new");
   }
 
   @Test

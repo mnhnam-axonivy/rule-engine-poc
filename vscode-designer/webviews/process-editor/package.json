@@ -18,7 +18,7 @@
   "dependencies": {
     "@axonivy/process-editor": "next-14.0.2",
     "@axonivy/process-editor-inscription": "next-14.0.2",
-    "@axonivy/process-editor-inscription-view": "next-14.0.2",
+    "@axonivy/process-editor-inscription-view": "14.0.2-next.2504.e51f3910",
     "@axonivy/process-editor-protocol": "next-14.0.2",
     "@axonivy/vscode-webview-common": "workspace:~",
     "@eclipse-glsp/client": "2.7.0",

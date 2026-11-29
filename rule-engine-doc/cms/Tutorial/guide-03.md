@@ -142,4 +142,4 @@ The callable of the demo catches these errors, ends at **not priced** and return
 ## What comes next
 
 - [Use an existing DMN decision]: use the Business Rule Task in your own process.
-- [Create a new DMN from scratch]: let the element generate the decision table for you.
+- [Create a new DMN from scratch]: generate the decision table from fields of your data classes.

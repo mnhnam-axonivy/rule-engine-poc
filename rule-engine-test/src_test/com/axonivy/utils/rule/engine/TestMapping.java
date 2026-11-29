@@ -24,7 +24,7 @@ import ch.ivyteam.ivy.scripting.objects.Duration;
 import ch.ivyteam.ivy.scripting.objects.Time;
 
 /**
- * Mapping between Ivy data classes and DMN: values, and the fields a mapping names.
+ * Mapping between Ivy data classes and DMN: values, the fields a mapping names, and fields by name.
  */
 @IvyTest
 class TestMapping {
@@ -97,6 +97,22 @@ class TestMapping {
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> ValueConverter.fromJson(new BigDecimal("3.5"), Integer.class))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  /** For a Business Rule Task that maps nothing yet: it finds its fields by name, as before. */
+  @Test
+  void fieldsAreFoundByName() {
+    assertThat(FieldLocator.findByName(TestData.class, "in", "amount"))
+        .get().extracting(FieldLocator.Field::expression).isEqualTo("in.amount");
+    assertThat(FieldLocator.findByName(TestData.class, "in", "segment"))
+        .get().extracting(FieldLocator.Field::expression).isEqualTo("in.customer.segment");
+    assertThat(FieldLocator.findByName(TestData.class, "in", "city"))
+        .as("a field of a nested data class, two levels down")
+        .get().extracting(FieldLocator.Field::expression).isEqualTo("in.customer.address.city");
+    assertThat(FieldLocator.findByName(TestData.class, "in", "Next Step"))
+        .as("names of hand-written DMN models may differ in case and blanks")
+        .get().extracting(FieldLocator.Field::expression).isEqualTo("in.nextStep");
+    assertThat(FieldLocator.findByName(TestData.class, "in", "creditScore")).isEmpty();
   }
 
   @Test

@@ -1,0 +1,95 @@
+import type { MailData } from '@axonivy/process-editor-inscription-protocol';
+import { dataTableHelper, Table, TableBody, TableCell } from '@axonivy/ui-components';
+import { IvyIcons } from '@axonivy/ui-icons';
+import { flexRender } from '@tanstack/react-table';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { PathProvider } from '../../../context/usePath';
+import { useValidations } from '../../../context/useValidation';
+import { usePartState, type PartProps } from '../../editors/part/usePart';
+import { ScriptCell } from '../../widgets/table/cell/ScriptCell';
+import { ValidationCollapsible } from '../common/path/validation/ValidationCollapsible';
+import { ValidationRow } from '../common/path/validation/ValidationRow';
+import { useResizableEditableTable } from '../common/table/useResizableEditableTable';
+import { useMailData } from './useMailData';
+
+export function useMailAttachmentPart(): PartProps {
+  const { t } = useTranslation();
+  const { config, defaultConfig } = useMailData();
+  const compareData = (data: MailData) => [data.attachments];
+  const validations = useValidations(['attachments']);
+  const state = usePartState(compareData(defaultConfig), compareData(config), validations);
+  return {
+    id: 'Attachments',
+    name: t('part.mail.attachments.title'),
+    state,
+    content: <MailAttachmentsPart />,
+    icon: IvyIcons.Attachment
+  };
+}
+
+const MailAttachmentsPart = () => {
+  return (
+    <PathProvider path='attachments'>
+      <MailAttachmentTable />
+    </PathProvider>
+  );
+};
+
+type MailAttachment = { attachment: string };
+const EMPTY_ATTACHMENT: MailAttachment = { attachment: '' } as const;
+
+const { columnHelper } = dataTableHelper<MailAttachment>();
+
+const MailAttachmentTable = () => {
+  const { t } = useTranslation();
+  const { config, update } = useMailData();
+  const data = useMemo<MailAttachment[]>(() => config.attachments.map(filename => ({ attachment: filename })), [config.attachments]);
+
+  const columns = useMemo(
+    () =>
+      columnHelper.columns([
+        columnHelper.accessor('attachment', {
+          cell: cell => (
+            <ScriptCell cell={cell} type='Attachment' browsers={['attr', 'func', 'type', 'cms']} placeholder={'Enter the Attachment'} />
+          )
+        })
+      ]),
+    []
+  );
+
+  const onChange = (change: MailAttachment[]) => {
+    const mappedData = change.map<string>(attachment => attachment.attachment);
+    update('attachments', mappedData);
+  };
+
+  const { table, selectedRowActions, showAddButton } = useResizableEditableTable({
+    data,
+    columns,
+    onChange,
+    emptyDataObject: EMPTY_ATTACHMENT
+  });
+
+  return (
+    <ValidationCollapsible label={t('part.mail.attachments.title')} controls={selectedRowActions()} defaultOpen={true}>
+      <div>
+        {table.getRowModel().rows.length > 0 && (
+          <Table>
+            <TableBody>
+              {table.getRowModel().rows.map(row => (
+                <ValidationRow row={row} key={row.id} rowPathSuffix={row.index}>
+                  {row.getVisibleCells().map(cell => (
+                    <TableCell key={cell.id} style={{ width: cell.column.getSize() }}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
+                  ))}
+                </ValidationRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        {showAddButton()}
+      </div>
+    </ValidationCollapsible>
+  );
+};

@@ -1,0 +1,50 @@
+{
+  "name": "@axonivy/process-editor-inscription",
+  "version": "14.0.2-next",
+  "description": "GLSP sprotty diagrams for the Axon Ivy Processes",
+  "license": "(EPL-2.0 OR GPL-2.0 WITH Classpath-exception-2.0)",
+  "author": "Axon Ivy AG",
+  "homepage": "https://developer.axonivy.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/axonivy/process-editor"
+  },
+  "dependencies": {
+    "@axonivy/process-editor": "workspace:~",
+    "@axonivy/process-editor-inscription-core": "workspace:~",
+    "@axonivy/process-editor-inscription-protocol": "workspace:~",
+    "@axonivy/process-editor-inscription-view": "workspace:~",
+    "@axonivy/process-editor-protocol": "workspace:~",
+    "@eclipse-glsp/client": "2.7.0"
+  },
+  "peerDependencies": {
+    "@axonivy/jsonrpc": "~14.0.2-next",
+    "@axonivy/ui-icons": "~14.0.2-next",
+    "i18next": "^26.0.0",
+    "inversify": "^6.2",
+    "react": "^19.0",
+    "react-aria": "^3.38"
+  },
+  "devDependencies": {
+    "@axonivy/ui-components": "next-14.0.2",
+    "@axonivy/ui-icons": "next-14.0.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "vite": "^8.3.5"
+  },
+  "scripts": {
+    "clean": "rimraf lib tsconfig.tsbuildinfo",
+    "build": "tsc --build && vite build",
+    "type": "tsc --noEmit"
+  },
+  "files": [
+    "lib",
+    "src"
+  ],
+  "type": "module",
+  "main": "lib/inscription.js",
+  "types": "lib/index.d.ts",
+  "module": "lib/inscription.js"
+}

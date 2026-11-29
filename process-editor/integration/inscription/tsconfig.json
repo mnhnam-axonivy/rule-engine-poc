@@ -1,0 +1,17 @@
+{
+  "extends": "@axonivy/ts-config/integration",
+  "compilerOptions": {
+    "types": ["vite/client", "node"],
+    "jsx": "preserve",
+    "rootDir": ".",
+    "rootDirs": ["src"],
+    "outDir": "lib"
+  },
+  "include": ["src"],
+  "references": [
+    { "path": "../../packages/inscription-protocol/tsconfig.json" },
+    { "path": "../../packages/inscription-core/tsconfig.json" },
+    { "path": "../../packages/inscription-view/tsconfig.production.json" },
+    { "path": "../monaco-vite-plugin/tsconfig.json" }
+  ]
+}

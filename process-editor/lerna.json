@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/@lerna-lite/cli/schemas/lerna-schema.json",
+  "version": "14.0.2-next",
+  "npmClient": "pnpm",
+  "command": {
+    "run": {
+      "stream": true
+    },
+    "version": {
+      "gitTagVersion": false,
+      "push": false
+    },
+    "publish": {
+      "forcePublish": true,
+      "gitTagVersion": false,
+      "push": false,
+      "registry": "https://npmjs-registry.ivyteam.ch/"
+    }
+  },
+  "packages": [
+    ".",
+    "packages/*",
+    "integration/*",
+    "playwright"
+  ]
+}

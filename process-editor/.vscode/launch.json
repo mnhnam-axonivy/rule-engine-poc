@@ -1,0 +1,46 @@
+{
+  // Use IntelliSense to learn about possible Node.js debug attributes.
+  // Hover to view descriptions of existing attributes.
+  // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Launch Standalone (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:3000?server=localhost:8080/~Developer-process-test-project&app=Developer-process-test-project&project=process-test-project&file=process/quickstart.p.json",
+      "preLaunchTask": "Start Standalone",
+      "postDebugTask": "Terminate All Tasks"
+    },
+    {
+      "name": "Launch Viewer (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:3001?server=localhost:8080/~Developer-process-test-project&mode=viewer&app=Developer-process-test-project&project=process-test-project&file=process/quickstart.p.json",
+      "preLaunchTask": "Start Viewer",
+      "postDebugTask": "Terminate All Tasks"
+    },
+    {
+      "name": "Launch Inscription (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:3003?server=localhost:8080/~Developer-inscription-test-project&app=Developer-inscription-test-project&project=inscription-test-project&pid=16C51F1EE34D5EF5-f15",
+      "sourceMapPathOverrides": {
+        "webpack:///src/*": "${webRoot}/*"
+      },
+      "preLaunchTask": "Start Inscription",
+      "postDebugTask": "Terminate All Tasks"
+    },
+    {
+      "name": "Launch Inscription Mock (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:3003/mock.html",
+      "sourceMapPathOverrides": {
+        "webpack:///src/*": "${webRoot}/*"
+      },
+      "preLaunchTask": "Start Inscription",
+      "postDebugTask": "Terminate All Tasks"
+    }
+  ]
+}

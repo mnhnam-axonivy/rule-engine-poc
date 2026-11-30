@@ -15,7 +15,6 @@ test('parseDataClass: a field without a type is a String, a file without a simpl
     simpleName: 'Member',
     namespace: 'com.acme',
     project: 'demo',
-    projectDir: '/work/demo',
     fields: [
       { name: 'name', type: 'String' },
       { name: 'amount', type: 'Number' }
@@ -30,7 +29,6 @@ test('ruleFields: every field with its id and its type without packages; only a 
     simpleName: 'Order',
     namespace: 'com.acme',
     project: 'demo',
-    projectDir: '/work/demo',
     fields: [
       { name: 'customer', type: 'String' },
       { name: 'amount', type: 'java.math.BigDecimal' },

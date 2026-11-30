@@ -55,7 +55,7 @@ const ConfigurationPart = () => {
         </PathCollapsible>
       ) : (
         groups.map((group, index) => {
-          const mapped = group.widgets.filter(isMappingField);
+          const mappingFields = group.widgets.filter(isMappingField);
           return (
             <PathCollapsible label={group.name} defaultOpen={index === 0 || group.mapping} path={'userConfig'} key={group.name}>
               {group.widgets
@@ -66,7 +66,7 @@ const ConfigurationPart = () => {
                     <Widget widget={widget} />
                   </Field>
                 ))}
-              {mapped.length > 0 && <FieldMapping widgets={mapped} />}
+              {mappingFields.length > 0 && <FieldMapping widgets={mappingFields} />}
             </PathCollapsible>
           );
         })

@@ -318,7 +318,8 @@
     },
     "program": {
       "configuration": {
-        "title": "構成"
+        "title": "構成",
+        "typeMismatch": "型が一致しません: {{field}} は {{found}} で、{{required}} ではありません。"
       },
       "error": {
         "seconds": "秒",

@@ -24,19 +24,19 @@ In the files of your Ivy application, in the file area of the Axon Ivy Engine: a
 
 ### How does the Business Rule Task know which field to read?
 
-By the name. For every input of the decision it looks for a field with the same name, starting at `in` and going down level by level; the first field it finds wins. There is nothing to configure, see [Use an existing DMN decision].
+From its mask: the group **Input** has a row for every input of the selected decision, where you choose the process data it reads, and the group **Output** a row for every result, where you choose the field it fills. See [Use an existing DMN decision].
 
 ### My field has another name than the input. What do I do?
 
-Set a field with the name of the input in a Script before the Business Rule Task, for example `in.invoice.customerTier = in.customer.tier;`. The same Script is where a value is calculated or cleaned first, as the demo does with the order amount.
+Nothing special: choose that field in the row of the input, for example `in.customer.tier`. A short calculation fits into the row too; a value that takes several steps is prepared in a Script before the Business Rule Task, as the demo does with the order amount.
 
-### What are Input fields and Output fields for?
+### An old Business Rule Task has no mapping. Does it still run?
 
-Only for **New DMN...**: they say which fields the new file is generated from. With an existing decision they are not used. See [Create a new DMN from scratch].
+Yes. An element that maps nothing of its decision finds its fields by name, as before the mask had a mapping, and the Runtime Log says so. Map its inputs and results to end that.
 
-### I asked for a new DMN and got `rule:engine:mapping`. Why?
+### How do I create a new DMN file?
 
-The name of the new DMN is empty, or another `.dmn` file has it already. The Runtime Log says which. Give the new DMN a name of its own; the file the element generated itself is reused and never overwritten.
+Right-click the project, **Axon Ivy › New › DMN Rule**, with the VS Code extension in `vscode-designer` of this repository: name it, choose the fields of your data classes it reads and fills, and the decision table is generated. See [Create a new DMN from scratch].
 
 ---
 

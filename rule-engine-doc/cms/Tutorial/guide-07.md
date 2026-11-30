@@ -2,9 +2,9 @@
 
 The people who own a rule should be able to change it without a Designer and without a deployment. With the Axon Ivy Portal they do it in the browser: **Admin Settings › Rule Management** lists the rules, opens them in the DMN editor and saves every change as a new version of the application.
 
-This page follows one change from the business to the invoice. The rules of the demo do not know who the customer is. A key account signs a framework contract, and the rule owner adds the customer as an input and a discount for it in the Portal. The same process gives the same invoice a higher discount.
+This page follows one change from the business to the invoice. The rules of the demo do not know who the customer is. A key account signs a framework contract, and the rule owner adds the customer as an input and a discount for it in the Portal. A new input is a field that the processes have to map, so the version waits as a draft until a developer has mapped it. Then the same process gives the same invoice a higher discount.
 
-> **Walkthrough:** the button next to the title plays this page in a simulated Designer and Portal: the invoice gets the discount of its tier, the rule owner adds the key account in the Portal, the same invoice costs less, and a changed file of the project does not take the rule owner's place.
+> **Walkthrough:** the button next to the title still plays the earlier way, in which a version with a new input went live at once.
 
 ---
 
@@ -53,7 +53,7 @@ What the business wants: Bluebird Architects signed a framework contract and get
 
 **One more input.** In the diagram of the editor, add an **Input Data** node `customer` of type `string` and connect it to the decision `discount`. Select the decision, click **Edit**, and add a column for the input.
 
-The process data already has a field with this name, `in.invoice.customer`. The Business Rule Task finds it by name, so the process does not change.
+The process data already has a field for it, `in.invoice.customer`, but the Business Rule Task does not map the new input yet.
 
 **One more rule**, at the top of the table: right-click rule 1 and choose **Insert above**.
 
@@ -70,7 +70,13 @@ Then:
 2. Fill in **What changed?**, e.g. "Key account discount for Bluebird Architects".
 3. **Save and activate**. The DMN engine checks the model again and refuses it with the findings of the DMN engine if a rule is not valid.
 
-The result is version 2, from the source **portal**, with the Portal user as author. It is live at once. **Save as draft** stores it without making it live.
+The result is version 2, from the source **portal**, with the Portal user as author. A version that only changes rules, their conditions and their results, is live at once. This one also changes a field, the decision `discount` has the new input `customer`: it is saved as a draft, and the editor says why. **Show versions** shows it on the row of version 2, whose **Activate** is disabled: no process could send the customer yet. **Save as draft** stores any version without making it live.
+
+---
+
+## The developer maps the new input
+
+A developer adds the same input `customer` to `dmn/invoice-discount.dmn` of the project, without the rule of the key account, maps it in the Business Rule Task, row `customer`, to `in.invoice.customer`, and deploys. Now version 2 changes no field against the file of the project: the rule owner activates it in **Show versions**.
 
 ---
 
@@ -85,13 +91,13 @@ Click **Apply rules** on the page again, without changing anything:
 | Total | 9,016.00 | 8,280.00 |
 | Decided by | version 1 | version 2 |
 
-Nothing was changed in the project, and nothing was deployed. What happened:
+The new field took one deployment; the rules of the key account did not. What happened:
 
 - The Business Rule Task evaluates version 2, the active one, from the Portal.
-- The Business Rule Task sends the inputs that this version needs: the two of the file, and `customer`, which it finds in the process data by name.
+- The Business Rule Task sends the inputs that this version needs: the two of before, and `customer`, read from `in.invoice.customer` as mapped.
 - The page reads the table of version 2 and marks its rule 1, with the new column.
 
-The `.dmn` file of the project still has the table without the customer. A version that was activated in the Portal is **never** replaced by the project: a later deployment stores the file as a draft beside it. To bring the version of the rule owner back into the project, export it with `RuleEngine.export("invoice-discount", 2, project)`.
+The `.dmn` file of the project has the input `customer`, but not the rule of the key account. A version that was activated in the Portal is **never** replaced by the project: a later deployment stores the file as a draft beside it. To bring the version of the rule owner back into the project, export it with `RuleEngine.export("invoice-discount", 2, project)`.
 
 ---
 
@@ -161,7 +167,7 @@ For now anybody may open the process start; a permission comes later. Without a 
 
 ## Good to know
 
-- An input that the Portal version adds must exist in the process data: a field of the same name, set before the Business Rule Task. Otherwise the element throws `rule:engine:mapping`, as described in [Handle errors].
+- A rule owner changes rules: their conditions and their results. A version that also changes fields, the decisions with the inputs they need and the results they give, stays a draft until the file of the project has the same fields, mapped in the Business Rule Tasks and deployed.
 - The table shows the models of this application: every application stores its own versions. Applications can share one DMN engine: it keeps nothing of them.
 
 ---

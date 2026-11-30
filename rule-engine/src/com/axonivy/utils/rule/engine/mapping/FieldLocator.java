@@ -8,11 +8,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-import com.axonivy.utils.rule.engine.dmn.generator.BeanProperties;
-import com.axonivy.utils.rule.engine.dmn.generator.FeelNames;
-
 /**
- * Finds the field of the process data that belongs to a DMN input or result, by name.
+ * The fields of the process data that the mapping of a Business Rule Task names, e.g. <code>in.order.amount</code>; for
+ * an element that maps nothing yet, the field of a DMN input or result found by its name.
  */
 public final class FieldLocator {
 

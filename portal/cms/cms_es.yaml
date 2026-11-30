@@ -770,6 +770,7 @@ ch.ivy.addon.portalkit.ui.jsf:
     RuleManagement:
       Activate: "Activar"
       ActivatePending: "Activar la versión {0}"
+      ActivateRefused: "No puede activarse: cambia campos que los procesos asignan"
       Activated: "Activada"
       ActiveVersion: "Versión activa"
       Author: "Autor"
@@ -778,6 +779,7 @@ ch.ivy.addon.portalkit.ui.jsf:
       Decisions: "Decisiones"
       Description: "Reglas de negocio del Axon Ivy Rules Engine como tablas de decisión DMN. Cada guardado crea una nueva versión, que guarda esta aplicación. Una versión guardada aquí nunca se reemplaza por un despliegue."
       Edit: "Editar"
+      FieldChanges: "No puede activarse, cambia campos que los procesos asignan. Primero, un desarrollador cambia el archivo .dmn del proyecto de la misma manera, asigna los campos en sus Business Rule Tasks y lo despliega."
       FileOfProject: "{0} del proyecto {1}"
       KeepActive: "Mantener la versión {0}"
       KeepActiveHint: "Retirar la versión {0} de la aplicación. La versión activa sigue en uso."

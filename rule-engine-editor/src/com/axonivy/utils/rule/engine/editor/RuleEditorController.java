@@ -93,9 +93,16 @@ public class RuleEditorController implements Serializable {
     int number = ((Number) stored.get("version")).intValue();
     project = null;
     at(number);
+    // a version that changes fields stays a draft, also if it should go live: the processes map the fields of the file
+    List<?> changes = stored.get("fieldChanges") instanceof List<?> list ? list : List.of();
+    boolean notLive = activate && !changes.isEmpty();
     String key = Boolean.FALSE.equals(stored.get("created")) ? "Messages/Unchanged"
+        : notLive ? "Messages/NotLive"
         : VersionStatus.ACTIVE.name().equals(status) ? "Messages/SavedActive" : "Messages/SavedDraft";
-    notice("info", cms(key, model, number));
+    notice(notLive ? "warn" : "info", cms(key, model, number));
+    if (notLive) {
+      changes.stream().limit(MAX_FINDINGS).forEach(change -> notice("warn", String.valueOf(change)));
+    }
     description = null;
     saved = true;
   }

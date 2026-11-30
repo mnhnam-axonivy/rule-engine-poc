@@ -20,6 +20,10 @@ public class RuleEngineApiException extends RuleEngineException {
   public static final String INVALID_STATE = "INVALID_STATE";
   public static final String INVALID_REQUEST = "INVALID_REQUEST";
   public static final String EVALUATION_FAILED = "EVALUATION_FAILED";
+  /** A version changes fields that processes map, so it cannot go live. */
+  public static final String FIELDS_CHANGED = "FIELDS_CHANGED";
+  /** A model has an input or a result of a type that is not supported, so it is not stored. */
+  public static final String UNSUPPORTED_TYPE = "UNSUPPORTED_TYPE";
   public static final String UNAUTHORIZED = "UNAUTHORIZED";
   public static final String UNKNOWN = "UNKNOWN";
 
@@ -43,7 +47,7 @@ public class RuleEngineApiException extends RuleEngineException {
     return code;
   }
 
-  /** @return findings of the DMN engine */
+  /** @return the findings of the DMN engine, the changed fields or the types that are not supported */
   public List<Message> details() {
     return details == null ? List.of() : details;
   }

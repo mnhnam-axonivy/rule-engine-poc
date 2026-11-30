@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -20,8 +19,8 @@ import com.axonivy.utils.rule.engine.deploy.Evaluator;
 import com.axonivy.utils.rule.engine.deploy.ModelDeployer;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
-import com.axonivy.utils.rule.engine.mapping.FieldLocator;
-import com.axonivy.utils.rule.engine.mapping.ValueConverter;
+import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
+import com.axonivy.utils.rule.engine.mapping.DmnType;
 import com.axonivy.utils.rule.engine.version.VersionStore;
 
 import ch.ivyteam.ivy.application.project.Project;
@@ -31,28 +30,57 @@ import ch.ivyteam.ivy.process.program.exec.ProgramContext;
 
 /**
  * Runs a Business Rule Task: maps process data to the inputs of the decision, lets the DMN engine evaluate the
- * active version of the model and writes the results back to the process data. The versions are stored in the file
- * area of the application; a changed .dmn file of the project is stored as a new version first.
+ * active version of the model and writes the results back to the process data. Inputs and results go where the
+ * mapping of the element says: every input needs process data, a result without a field is not written. An element
+ * that maps nothing of its decision, e.g. one saved before its mask had a mapping, finds the fields by name as before
+ * (see {@link NameMapping}). The versions are stored in the file area of the application; a changed .dmn file of the
+ * project is stored as a new version first.
+ * <p>Inputs and results are texts, numbers and truth values, see {@link DmnType}. A decision with another type is not
+ * evaluated, and process data of another type is not mapped: both are a mapping error.</p>
  */
 public class RuleTaskExecutor {
 
-  /** The variable of the process data in IvyScript. */
-  private static final String DATA = "in";
-  /** A field of the process data, e.g. <code>in.member.purchaseAmount</code>. */
-  private static final java.util.regex.Pattern FIELD_PATH = java.util.regex.Pattern
-      .compile(DATA + "(\\.[A-Za-z_$][A-Za-z0-9_$]*)+");
   /** Prefix of the case custom field that stores the model version that produced the result. */
   public static final String VERSION_FIELD_PREFIX = "ruleVersion_";
 
   private static final String UNREADABLE = "Version %d of model '%s' cannot be read as DMN.";
   private static final String NO_DECISION = "Version %d of model '%s' has no decision '%s'. Its decisions are: %s";
+  private static final String NO_FIELD = "The result '%s' of decision '%s' goes to '%s', which is no field of the "
+      + "process data. Choose a field in the section Output of the Business Rule Task '%s', e.g. in.order.discount.";
+  private static final String UNMAPPED = "No process data for the input(s) %s of %s. Choose the process data of each "
+      + "input in the section Input of the Business Rule Task '%s', e.g. in.order.amount.";
+  private static final String BY_NAME = "The Business Rule Task '%s' maps none of the inputs and results of %s: it "
+      + "finds them by name in the process data, as before. Map them in its mask.";
+  private static final String NOT_ONE_ROW = "The decision '%s' has the output columns %s, but its result is not one "
+      + "row of them: %s. The Business Rule Task '%s' cannot fill a field per column from it.";
+  private static final String NOTHING_WRITTEN = "The Business Rule Task '%s' maps no result of %s to a field: the "
+      + "decision was evaluated, nothing was written. Choose the fields in the section Output of its mask.";
+  private static final String UNSUPPORTED = "%s The Business Rule Task '%s' cannot evaluate it.";
+  private static final String WRONG_INPUT = "The input '%s' of %s has the type %s, but %s gives a value of the type "
+      + "%s. Choose process data of that type in the section Input of the Business Rule Task '%s'.";
+  /** The value of the decision dropdown that asked for a generated file, before files were created in the menu. */
+  private static final String NEW_DMN = "#create";
+  private static final String NEW_DMN_GONE = "The Business Rule Task '%s' asks for 'New DMN...', which is no longer "
+      + "offered. Create the .dmn file with Axon Ivy > New > DMN Rule in the menu of the project and select its decision.";
 
-  interface Variable {
-    String RESULT = "result";
-    String VERSION = "modelVersion";
+  private record Selection(String model, String decision) {
+
+    String choice() {
+      return Conf.choice(model, decision);
+    }
+
+    /** @return what the element evaluates, for a message */
+    String described() {
+      return decision == null ? "the model '" + model + "'" : "the decision '" + decision + "' in model '" + model + "'";
+    }
   }
 
-  private record Selection(String model, String decision) {}
+  private record Result(Selection selection, String decision, String name) {
+
+    String key() {
+      return Conf.outputKey(selection.choice(), decision, name);
+    }
+  }
 
   private final ProgramContext context;
 
@@ -62,10 +90,10 @@ public class RuleTaskExecutor {
 
   public void execute() {
     try {
-      Class<?> dataClass = dataClass();
-      Selection selection = selection(dataClass);
+      var data = new ProcessData(context);
+      Selection selection = selection();
       try {
-        evaluate(selection, dataClass);
+        evaluate(selection, data);
       } catch (RuleEngineException ex) {
         throw RuleErrors.of(ex, selection.model());
       }
@@ -78,7 +106,7 @@ public class RuleTaskExecutor {
     }
   }
 
-  private void evaluate(Selection selection, Class<?> dataClass) {
+  private void evaluate(Selection selection, ProcessData data) {
     RuleEngineConfig config = RuleEngineConfig.fromVariables();
     RuleEngineClient client = RuleEngine.client(config);
     VersionStore store = VersionStore.current();
@@ -87,9 +115,25 @@ public class RuleTaskExecutor {
           .ifPresent(dmn -> ModelDeployer.ensureRegistered(client, store, selection.model(), dmn));
     }
     ModelVersion active = store.active(selection.model());
-    var input = input(inputNames(selection, active, store), selection, dataClass);
+    DmnModelInfo info = describe(store, active, selection);
+    List<String> names = inputNames(selection, active, info);
+    refuseUnsupportedTypes(selection, info, names);
+    boolean byName = mapsNothing(selection, names, info);
+    if (byName) {
+      Ivy.log().warn(BY_NAME.formatted(elementName(), selection.described()));
+    }
+    var input = byName ? NameMapping.input(names, data, selection.described(), elementName())
+        : input(names, info.inputTypes(), selection, data);
     EvaluateResponse response = Evaluator.evaluate(client, store, active, request(selection, input));
-    mapResults(response, selection, dataClass);
+    if (data.type() != null) {
+      var results = results(response, selection);
+      if (byName) {
+        NameMapping.results(results, data);
+      } else {
+        mapResults(results, selection, info, data);
+      }
+    }
+    rememberVersion(selection.model(), response.version());
   }
 
   private static EvaluateRequest request(Selection selection, Map<String, Object> input) {
@@ -97,54 +141,147 @@ public class RuleTaskExecutor {
   }
 
   /**
-   * @return the value of every input, read from the field of the process data with the name of the input. A Script
-   *         before the Business Rule Task prepares a value that is not in such a field yet.
+   * A model is checked when it is stored. A version that was stored before that, or without it, is refused here: the
+   * inputs the selection needs and the results it gives are of the supported types.
    */
-  private Map<String, Object> input(List<String> names, Selection selection, Class<?> dataClass) {
+  private void refuseUnsupportedTypes(Selection selection, DmnModelInfo info, List<String> inputs) {
+    List<String> findings = UnsupportedTypes.of(info, inputs, decisions(selection, info));
+    if (!findings.isEmpty()) {
+      String summary = UnsupportedTypes.summary(StringUtils.capitalize(selection.described()), findings);
+      throw RuleErrors.mapping(UNSUPPORTED.formatted(summary, elementName()));
+    }
+  }
+
+  /**
+   * @param types the type the model declares for each input, by its name
+   * @return the value of every input: the process data chosen in the mapping, a field or a calculation
+   */
+  private Map<String, Object> input(List<String> names, Map<String, String> types, Selection selection, ProcessData data) {
     var input = new LinkedHashMap<String, Object>();
     var unmapped = new ArrayList<String>();
     for (String name : names) {
-      var field = dataClass == null ? Optional.<FieldLocator.Field>empty() : FieldLocator.findByName(dataClass, DATA, name);
-      if (field.isEmpty()) {
+      String chosen = mapping(Conf.inputKey(selection.choice(), name));
+      if (chosen == null) {
         unmapped.add(name);
       } else {
-        input.put(name, ValueConverter.toJson(value(field.get().expression())));
+        Object value = data.json(chosen);
+        refuseAnotherType(name, types.get(name), chosen, value, selection);
+        input.put(name, value);
       }
     }
     if (!unmapped.isEmpty()) {
-      String of = selection.decision() == null
-          ? "of the model '" + selection.model() + "'"
-          : "of the decision '" + selection.decision() + "' in model '" + selection.model() + "'";
-      throw RuleErrors.mapping("No process data field found for the input(s) " + unmapped + " " + of + ". The process "
-          + "data needs a field named like each input, e.g. in." + unmapped.get(0) + ", set before the Business Rule Task.");
+      throw RuleErrors.mapping(UNMAPPED.formatted(unmapped, selection.described(), elementName()));
     }
     return input;
   }
 
-  private Selection selection(Class<?> dataClass) {
+  /** The model declares a type for the input, the process data has another one: a text for a number, for example. */
+  private void refuseAnotherType(String input, String declared, String chosen, Object value, Selection selection) {
+    var expected = DmnType.ofDmn(declared);
+    var actual = DmnType.ofValue(value);
+    if (actual.isPresent() && !actual.equals(expected)) {
+      throw RuleErrors.mapping(WRONG_INPUT.formatted(input, selection.described(), declared, chosen,
+          value.getClass().getSimpleName(), elementName()));
+    }
+  }
+
+  /** @return whether the element maps none of the inputs and results of the selection, e.g. saved before it could */
+  private boolean mapsNothing(Selection selection, List<String> names, DmnModelInfo info) {
+    boolean input = names.stream().anyMatch(name -> mapping(Conf.inputKey(selection.choice(), name)) != null);
+    boolean output = decisions(selection, info).stream()
+        .flatMap(decision -> decision.outputs().stream().map(out -> new Result(selection, decision.name(), out.name())))
+        .anyMatch(result -> mapping(result.key()) != null);
+    return !input && !output;
+  }
+
+  private static List<DmnModelInfo.Decision> decisions(Selection selection, DmnModelInfo info) {
+    return selection.decision() == null ? info.decisions() : info.decision(selection.decision()).map(List::of).orElse(List.of());
+  }
+
+  /** @return the results of the evaluated decisions by their names: only the selected one, or all of the model */
+  private static Map<String, Object> results(EvaluateResponse response, Selection selection) {
+    if (selection.decision() == null) {
+      return response.results();
+    }
+    var result = new LinkedHashMap<String, Object>();
+    result.put(selection.decision(), response.results().get(selection.decision()));
+    return result;
+  }
+
+  /**
+   * A decision with several output columns gives a structure: each entry goes to the field chosen for its column. Any
+   * other decision gives one result, which goes to the field chosen for it. The model says which is which, not the
+   * mapping: a column may be named like its decision.
+   */
+  private void mapResults(Map<String, Object> results, Selection selection, DmnModelInfo info, ProcessData data) {
+    int written = 0;
+    for (var result : results.entrySet()) {
+      String decision = result.getKey();
+      List<String> columns = columns(info, decision);
+      if (columns.isEmpty()) {
+        written += write(new Result(selection, decision, decision), result.getValue(), data);
+      } else {
+        Map<?, ?> structure = row(decision, columns, result.getValue());
+        for (String column : columns) {
+          written += write(new Result(selection, decision, column), structure.get(column), data);
+        }
+      }
+    }
+    if (written == 0) {
+      Ivy.log().warn(NOTHING_WRITTEN.formatted(elementName(), selection.described()));
+    }
+  }
+
+  /** @return the entries of the one row a decision with several output columns gives; none if no rule matched */
+  private Map<?, ?> row(String decision, List<String> columns, Object value) {
+    if (value == null) {
+      return Map.of();
+    }
+    if (value instanceof Map<?, ?> entries) {
+      return entries;
+    }
+    throw RuleErrors.mapping(NOT_ONE_ROW.formatted(decision, columns, value, elementName()));
+  }
+
+  /** @return the output columns of a decision that has several, empty if it gives a single result */
+  private static List<String> columns(DmnModelInfo info, String decision) {
+    var outputs = info.decision(decision).map(DmnModelInfo.Decision::outputs).orElse(List.of());
+    return outputs.size() > 1 ? outputs.stream().map(DmnModelInfo.Output::name).toList() : List.of();
+  }
+
+  /** @return 1 if the result went to the field chosen for it, 0 if no field is chosen */
+  private int write(Result result, Object value, ProcessData data) {
+    String target = mapping(result.key());
+    if (target == null) {
+      return 0;
+    }
+    Type type = data.fieldType(target).orElseThrow(
+        () -> RuleErrors.mapping(NO_FIELD.formatted(result.name(), result.decision(), target, elementName())));
+    data.write(target, value, type);
+    return 1;
+  }
+
+  private String elementName() {
+    return StringUtils.normalizeSpace(context.element().name());
+  }
+
+  /** @return what the mapping of the element says for the key, or null if it is left empty */
+  private String mapping(String key) {
+    return StringUtils.trimToNull(context.config().get(key));
+  }
+
+  private Selection selection() {
     List<String> selected = context.config().getList(Conf.DECISION);
     String value = selected.isEmpty() ? "" : StringUtils.trimToEmpty(selected.get(0));
     if (value.isEmpty()) {
       throw RuleErrors.mapping("No decision selected. Choose a decision of a .dmn file in the Business Rule Task '"
-          + context.element().name() + "'.");
+          + elementName() + "'.");
     }
     if (selected.size() > 1) {
       Ivy.log().warn("Only one decision is evaluated. Using " + value + " and ignoring the others of " + selected);
     }
-    if (Conf.CREATE_NEW.equals(value)) {
-      if (dataClass == null) {
-        throw RuleErrors.mapping("Cannot create a DMN: the process has no data.");
-      }
-      try {
-        var created = DmnCreator.create(Project.current(), dataClass, context.config().get(Conf.NEW_MODEL),
-            FieldSelection.parse(context.config().get(Conf.INPUTS)),
-            FieldSelection.parse(context.config().get(Conf.OUTPUTS)));
-        return new Selection(created.model(), created.decision());
-      } catch (IllegalArgumentException | IllegalStateException ex) {
-        Ivy.log().error("Rule engine: the Business Rule Task '" + StringUtils.normalizeSpace(context.element().name())
-            + "' cannot create its new DMN. " + ex.getMessage());
-        throw RuleErrors.mapping(ex.getMessage(), ex);
-      }
+    if (NEW_DMN.equals(value)) {
+      throw RuleErrors.mapping(NEW_DMN_GONE.formatted(elementName()));
     }
     int separator = value.indexOf(Conf.SEPARATOR);
     String model = separator < 0 ? value : value.substring(0, separator);
@@ -152,15 +289,19 @@ public class RuleTaskExecutor {
     return new Selection(model.trim(), decision);
   }
 
-  /**
-   * @return the inputs the decision needs in the active version. That version may not be the file of the project: a
-   *         version that a rule owner activated in the Portal stays active, and may need other inputs.
-   */
-  private static List<String> inputNames(Selection selection, ModelVersion version, VersionStore store) {
+  private static DmnModelInfo describe(VersionStore store, ModelVersion version, Selection selection) {
     DmnModelInfo info = store.describe(version);
     if (info == null) {
       throw new IllegalArgumentException(UNREADABLE.formatted(version.version(), selection.model()));
     }
+    return info;
+  }
+
+  /**
+   * @return the inputs the decision needs in the active version. That version may not be the file of the project: a
+   *         version that a rule owner activated in the Portal stays active, and may need other inputs.
+   */
+  private static List<String> inputNames(Selection selection, ModelVersion version, DmnModelInfo info) {
     if (selection.decision() == null) {
       return info.inputNames();
     }
@@ -168,62 +309,6 @@ public class RuleTaskExecutor {
         .map(DmnModelInfo.Decision::requiredInputs)
         .orElseThrow(() -> new IllegalArgumentException(NO_DECISION.formatted(version.version(), selection.model(),
             selection.decision(), info.decisions().stream().map(DmnModelInfo.Decision::name).toList())));
-  }
-
-  private void mapResults(EvaluateResponse response, Selection selection, Class<?> dataClass) {
-    if (dataClass != null) {
-      Map<String, Object> named = selection.decision() == null
-          ? response.results()
-          : singleResult(selection.decision(), mainResult(response, selection));
-      named.forEach((name, value) -> mapByName(name, value, dataClass));
-    }
-    rememberVersion(selection.model(), response.version());
-  }
-
-  /** @return the result of the selected decision, or all results if the whole model was evaluated */
-  private static Object mainResult(EvaluateResponse response, Selection selection) {
-    if (selection.decision() != null) {
-      return response.results().get(selection.decision());
-    }
-    return response.results().size() == 1 ? response.results().values().iterator().next() : response.results();
-  }
-
-  private static Map<String, Object> singleResult(String decision, Object value) {
-    var result = new LinkedHashMap<String, Object>();
-    result.put(decision, value);
-    return result;
-  }
-
-  /**
-   * A result goes to the field with its name. A structured result without such a field is unfolded:
-   * each of its entries goes to the field with the name of the entry.
-   */
-  private void mapByName(String name, Object value, Class<?> dataClass) {
-    var field = FieldLocator.findByName(dataClass, DATA, name);
-    if (field.isPresent()) {
-      assign(field.get().expression(), value, field.get().type());
-    } else if (value instanceof Map<?, ?> structure) {
-      structure.forEach((key, entry) -> FieldLocator.findByName(dataClass, DATA, String.valueOf(key))
-          .ifPresent(target -> assign(target.expression(), entry, target.type())));
-    }
-  }
-
-  private void assign(String expression, Object value, Type type) {
-    Object converted;
-    try {
-      converted = ValueConverter.fromJson(value, type);
-    } catch (IllegalArgumentException ex) {
-      throw RuleErrors.mapping("Cannot write the result to " + expression + ": " + ex.getMessage(), ex);
-    }
-    try {
-      if (converted == null) {
-        context.script().executeScript(expression + " = null;");
-      } else {
-        context.script().variable(Variable.RESULT, converted).executeScript(expression + " = " + Variable.RESULT + ";");
-      }
-    } catch (RuntimeException ex) {
-      throw RuleErrors.mapping("Cannot write the result to " + expression + ": " + ex.getMessage(), ex);
-    }
   }
 
   /**
@@ -240,29 +325,4 @@ public class RuleTaskExecutor {
           + ex.getMessage());
     }
   }
-
-  private Object value(String expression) {
-    if (FIELD_PATH.matcher(expression).matches()) {
-      var value = FieldLocator.read(data(), expression);
-      if (value.isPresent()) {
-        return value.get().orElse(null);
-      }
-    }
-    // not a plain field path, e.g. a calculation: let IvyScript evaluate it
-    try {
-      return context.script().executeExpression(expression, Object.class).orElse(null);
-    } catch (RuntimeException ex) {
-      throw RuleErrors.mapping("Cannot read the input field " + expression + ": " + ex.getMessage(), ex);
-    }
-  }
-
-  private Object data() {
-    return context.script().executeExpression(DATA, Object.class).orElse(null);
-  }
-
-  private Class<?> dataClass() {
-    Object data = data();
-    return data == null ? null : data.getClass();
-  }
-
 }

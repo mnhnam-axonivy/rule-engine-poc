@@ -771,6 +771,7 @@ ch.ivy.addon.portalkit.ui.jsf:
     RuleManagement:
       Activate: "Aktivieren"
       ActivatePending: "Version {0} aktivieren"
+      ActivateRefused: "Kann nicht live gehen: ändert Felder, die die Prozesse zuordnen"
       Activated: "Aktiviert"
       ActiveVersion: "Aktive Version"
       Author: "Autor"
@@ -779,6 +780,7 @@ ch.ivy.addon.portalkit.ui.jsf:
       Decisions: "Entscheidungen"
       Description: "Geschäftsregeln der Axon Ivy Rules Engine als DMN-Entscheidungstabellen. Jedes Speichern erzeugt eine neue Version, die diese Applikation speichert. Eine hier gespeicherte Version wird nie durch ein Deployment ersetzt."
       Edit: "Bearbeiten"
+      FieldChanges: "Kann nicht live gehen, ändert Felder, die die Prozesse zuordnen. Zuerst ändert ein Entwickler die .dmn-Datei des Projekts genauso, ordnet die Felder in seinen Business Rule Tasks zu und deployt es."
       FileOfProject: "{0} aus Projekt {1}"
       KeepActive: "Version {0} behalten"
       KeepActiveHint: "Version {0} der Anwendung zurückziehen. Die aktive Version bleibt live."

@@ -1,0 +1,113 @@
+package com.axonivy.utils.rule.engine.program.internal;
+
+import java.lang.reflect.Type;
+import java.util.Arrays;
+import java.util.Optional;
+
+import org.apache.commons.lang3.StringUtils;
+
+import com.axonivy.utils.rule.engine.mapping.FieldLocator;
+import com.axonivy.utils.rule.engine.mapping.ValueConverter;
+
+import ch.ivyteam.ivy.process.program.exec.ProgramContext;
+
+/**
+ * The process data of a Business Rule Task, read once per run: the values its inputs read and the fields its results
+ * fill.
+ */
+class ProcessData {
+
+  /** The variable of the process data in IvyScript. */
+  static final String VARIABLE = "in";
+  private static final String RESULT = "result";
+  private static final String UNREADABLE = "Cannot read the input field %s: %s";
+  private static final String UNSUPPORTED = "Cannot map %s to an input: %s";
+  private static final String UNWRITABLE = "Cannot write the result to %s: %s";
+
+  private final ProgramContext context;
+  private final Object data;
+
+  ProcessData(ProgramContext context) {
+    this.context = context;
+    this.data = context.script().executeExpression(VARIABLE, Object.class).orElse(null);
+  }
+
+  /** @return the class of the process data, null if there is none */
+  Class<?> type() {
+    return data == null ? null : data.getClass();
+  }
+
+  /** @return the declared type of a field path like <code>in.order.discount</code>, empty for anything else */
+  Optional<Type> fieldType(String expression) {
+    return data != null && isFieldPath(expression) ? FieldLocator.typeOf(type(), expression) : Optional.empty();
+  }
+
+  /**
+   * @return the value of a field or of a calculation, as JSON gives it to the DMN engine: a text, a number, a truth
+   *         value or null. A value of another type is a mapping error.
+   */
+  Object json(String expression) {
+    Object value = value(expression);
+    try {
+      return ValueConverter.toJson(value);
+    } catch (IllegalArgumentException ex) {
+      throw RuleErrors.mapping(UNSUPPORTED.formatted(expression, ex.getMessage()), ex);
+    }
+  }
+
+  private Object value(String expression) {
+    if (isFieldPath(expression)) {
+      var value = FieldLocator.read(data, expression);
+      if (value.isPresent()) {
+        return value.get().orElse(null);
+      }
+    }
+    // not a plain field path, e.g. a calculation: let IvyScript evaluate it
+    try {
+      return context.script().executeExpression(expression, Object.class).orElse(null);
+    } catch (RuntimeException ex) {
+      throw RuleErrors.mapping(UNREADABLE.formatted(expression, ex.getMessage()), ex);
+    }
+  }
+
+  /**
+   * @return whether the expression is a field of the process data, e.g. <code>in.member.purchaseAmount</code>: the
+   *         variable and the names of fields, separated by dots. Anything else is a calculation.
+   */
+  private static boolean isFieldPath(String expression) {
+    String[] parts = StringUtils.splitPreserveAllTokens(expression, '.');
+    return parts != null && parts.length > 1 && VARIABLE.equals(parts[0])
+        && Arrays.stream(parts).skip(1).allMatch(ProcessData::isFieldName);
+  }
+
+  private static boolean isFieldName(String name) {
+    return !name.isEmpty() && isNameStart(name.charAt(0)) && name.chars().allMatch(c -> isNameStart(c) || isDigit(c));
+  }
+
+  private static boolean isNameStart(int c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '$';
+  }
+
+  private static boolean isDigit(int c) {
+    return c >= '0' && c <= '9';
+  }
+
+  /** Writes a result of the DMN engine to a field, converted to the type of the field. */
+  void write(String expression, Object value, Type type) {
+    Object converted;
+    try {
+      converted = ValueConverter.fromJson(value, type);
+    } catch (IllegalArgumentException ex) {
+      throw RuleErrors.mapping(UNWRITABLE.formatted(expression, ex.getMessage()), ex);
+    }
+    try {
+      if (converted == null) {
+        context.script().executeScript(expression + " = null;");
+      } else {
+        context.script().variable(RESULT, converted).executeScript(expression + " = " + RESULT + ";");
+      }
+    } catch (RuntimeException ex) {
+      throw RuleErrors.mapping(UNWRITABLE.formatted(expression, ex.getMessage()), ex);
+    }
+  }
+}

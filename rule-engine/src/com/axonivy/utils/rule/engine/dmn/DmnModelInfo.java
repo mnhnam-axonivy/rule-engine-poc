@@ -27,6 +27,11 @@ import org.xml.sax.SAXException;
  */
 public record DmnModelInfo(String name, String namespace, List<Input> inputs, List<Decision> decisions) {
 
+  /** The hit policies of a decision table that give every matching rule: its result is a list. */
+  private static final Set<String> HIT_POLICIES_OF_A_LIST = Set.of("COLLECT", "RULE ORDER", "OUTPUT ORDER");
+  private static final String LIST_OF = "list of ";
+  private static final String LIST_OF_ROWS = LIST_OF + "structure";
+
   /**
    * @param typeRef the type as the file declares it, e.g. <code>tSupplierRating</code>
    * @param type the type for a reader: an item definition resolved to what it is, e.g. <code>string</code>,
@@ -40,7 +45,7 @@ public record DmnModelInfo(String name, String namespace, List<Input> inputs, Li
   /**
    * @param requiredInputs names of all inputs the decision depends on, directly or through other decisions
    * @param outputs what the decision gives: one result named like the decision, or the entries of a structure when
-   *          its decision table has several output columns
+   *          its decision table has several output columns and gives one row
    */
   public record Decision(String id, String name, String typeRef, List<String> requiredInputs, List<Output> outputs) {}
 
@@ -134,7 +139,8 @@ public record DmnModelInfo(String name, String namespace, List<Input> inputs, Li
 
   /**
    * One result named like the decision; or, when its decision table has several output columns, the entries of the
-   * structure it gives, named like the columns.
+   * structure it gives, named like the columns. A table that gives every matching rule gives one result too: a list,
+   * of its rows or of the values of its one column.
    */
   private static List<Output> outputs(Element decision, Map<String, Element> items) {
     String name = decision.getAttribute("name");
@@ -144,6 +150,10 @@ public record DmnModelInfo(String name, String namespace, List<Input> inputs, Li
         continue;
       }
       var columns = children(child).stream().filter(column -> "output".equals(column.getLocalName())).toList();
+      boolean everyRule = givesEveryRule(child);
+      if (columns.size() > 1 && everyRule) {
+        return List.of(new Output(name, LIST_OF_ROWS));
+      }
       if (columns.size() > 1) {
         return columns.stream()
             .map(column -> new Output(column.hasAttribute("name") ? column.getAttribute("name") : column.getAttribute("label"),
@@ -153,8 +163,24 @@ public record DmnModelInfo(String name, String namespace, List<Input> inputs, Li
       if (typeRef == null && columns.size() == 1) {
         typeRef = columns.get(0).getAttribute("typeRef");
       }
+      if (everyRule) {
+        return List.of(new Output(name, listOf(typeLabel(typeRef, items, 0))));
+      }
     }
     return List.of(new Output(name, typeLabel(typeRef, items, 0)));
+  }
+
+  /** @return whether the table gives a list: every matching rule, not aggregated to one value like their sum */
+  private static boolean givesEveryRule(Element table) {
+    return HIT_POLICIES_OF_A_LIST.contains(table.getAttribute("hitPolicy")) && !table.hasAttribute("aggregation");
+  }
+
+  /** @return the type of a list of that type; the type itself if the file declares the list already */
+  private static String listOf(String type) {
+    if (type != null && type.startsWith(LIST_OF)) {
+      return type;
+    }
+    return LIST_OF + (type == null ? "Any" : type);
   }
 
   /**
@@ -186,7 +212,7 @@ public record DmnModelInfo(String name, String namespace, List<Input> inputs, Li
         break;
       }
     }
-    return "true".equals(item.getAttribute("isCollection")) ? "list of " + base : base;
+    return "true".equals(item.getAttribute("isCollection")) ? LIST_OF + base : base;
   }
 
   private record Requirements(List<String> inputs, List<String> decisions) {}

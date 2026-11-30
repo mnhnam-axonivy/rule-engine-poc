@@ -22,9 +22,9 @@ The dropdown **DMN decision** of the Business Rule Task then has one more entry:
 | Result | Value, for example | Written to |
 | --- | --- | --- |
 | `discount` | `discountPercent = 2`, `discountReason = "Silver customer"` | `in.invoice.discountPercent`, `in.invoice.discountReason` |
-| `approval` | `"Sales manager"` | `in.invoice.approval`, if the invoice has a field of that name |
+| `approval` | `"Sales manager"` | the field mapped in its row, for example `in.invoice.approval` |
 
-The element only needs the inputs of the model. It finds them by name in the process data, as on [Use an existing DMN decision]. The result of `discount` that `approval` reads never leaves the DMN engine as a separate call: the engine passes it on inside.
+The element only needs the inputs of the model: the group **Input** has one row per input of the model, the group **Output** one row per result of every decision, its decision below its type, as on [Use an existing DMN decision]. The result of `discount` that `approval` reads never leaves the DMN engine as a separate call: the engine passes it on inside.
 
 To evaluate one decision of such a model, select it on its own, for example **invoice-discount › approval**. The decisions it reads are evaluated with it.
 
@@ -36,11 +36,11 @@ A decision does not have to be a table. A **literal expression** is a formula in
 
 A decision table with more than one output column answers a **structure**: one entry per column. The table `discount` of the demo answers `{ "discountPercent": 2, "discountReason": "Silver customer" }`. A literal expression can answer a structure too, written as a FEEL context, or a list. The element writes them like this:
 
-- If the process data has a field with the name of the decision, the result goes there: with a field `discount` of a data class with the fields `discountPercent` and `discountReason`, the whole structure would go to it.
-- A structure without a field of its own is split up: each entry goes to the field with its own name. The demo has no field `discount`, so the entries go to `in.invoice.discountPercent` and `in.invoice.discountReason`.
-- A list of structures fills a list of a data class, one object per element. A list without a field is not stored.
+- A table with several output columns has one row per column: each entry goes to the field mapped in its row. The demo maps them to `in.invoice.discountPercent` and `in.invoice.discountReason`. A column may have the name of its decision, it is still a column.
+- Any other decision has one row for its whole result: a text, a number or a truth value.
+- A result without a field is not written.
 
-Dates, times, lists and data classes travel as JSON and are converted to the type of the field, as in the table of [Use an existing DMN decision].
+A result of another type is not supported in this version: a structure as a whole, a date, or a list. A table with the hit policy COLLECT (without an aggregation such as SUM), RULE ORDER or OUTPUT ORDER answers every rule that matches, which is a list. A model with such a result is not stored, and its decision says *not supported* in the mask. The supported types are in the table of [Use an existing DMN decision].
 
 ---
 

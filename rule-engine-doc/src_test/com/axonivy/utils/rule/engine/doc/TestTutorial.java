@@ -47,9 +47,9 @@ class TestTutorial {
     assertThat(pages.get("02")).startsWith("# How the rule engine works").contains("## The DMN engine container");
     assertThat(pages.get("03")).contains("## Prerequisites").contains("docker run -d");
     assertThat(pages.get("04")).startsWith("# Use an existing DMN decision")
-        .contains("## Which fields do I have to fill in?", "## How does the element find a field by name?")
+        .contains("## Which fields do I have to fill in?", "## How are inputs and results mapped?")
         .contains("## How do I prepare a value for the decision?");
-    assertThat(pages.get("05")).startsWith("# Create a new DMN from scratch").contains("## Name the new DMN");
+    assertThat(pages.get("05")).startsWith("# Create a new DMN from scratch").contains("## Name the rule", "## Map it in the Business Rule Task");
     assertThat(pages.get("06")).startsWith("# Change rules without deployment").contains("## Which version decided?");
     assertThat(pages.get("07")).startsWith("# Edit rules in the Portal").contains("## Who has the last word");
     assertThat(pages.get("09")).startsWith("# Run it in production").contains("## Checklist");

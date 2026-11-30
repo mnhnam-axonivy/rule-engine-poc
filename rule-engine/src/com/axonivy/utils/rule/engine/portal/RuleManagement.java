@@ -23,8 +23,10 @@ import com.axonivy.utils.rule.engine.client.exception.RuleEngineTimeoutException
 import com.axonivy.utils.rule.engine.client.exception.RuleEngineUnreachableException;
 import com.axonivy.utils.rule.engine.deploy.ModelDeployer;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
+import com.axonivy.utils.rule.engine.dmn.FieldChanges;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles.DmnFile;
+import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
 import com.axonivy.utils.rule.engine.version.VersionStore;
 
 import ch.ivyteam.ivy.application.app.Application;
@@ -45,8 +47,16 @@ import ch.ivyteam.ivy.environment.Ivy;
  *
  * <p>Every call answers with a <code>result</code> and an <code>error</code>. On success the error is null.
  * Otherwise it is a map with <code>code</code> (UNREACHABLE, TIMEOUT, NOT_CONFIGURED, an error code such as
- * INVALID_MODEL, MODEL_NOT_FOUND or INVALID_STATE, or FAILED), <code>message</code> and <code>details</code>
- * (the findings of the DMN engine, as text).</p>
+ * INVALID_MODEL, UNSUPPORTED_TYPE, MODEL_NOT_FOUND, INVALID_STATE or FIELDS_CHANGED, or FAILED), <code>message</code>
+ * and <code>details</code> (the findings of the DMN engine, the types that are not supported, or the changed fields,
+ * as text).</p>
+ *
+ * <p>The inputs and results of a model are texts, numbers and truth values: a model with another type, e.g. a date or
+ * a list, is not valid, is not stored and does not go live. See {@link UnsupportedTypes}.</p>
+ *
+ * <p>A rule owner changes the rules of a model: its conditions and their results. A version that also changes its
+ * fields, the decisions with the inputs they need and the results they give, does not go live: the processes map the
+ * fields of the .dmn file of the project, and need to be changed first. See {@link FieldChanges}.</p>
  *
  * <p>Model names are the names of the .dmn files, as in the Business Rule Task.</p>
  */
@@ -59,6 +69,9 @@ public final class RuleManagement {
   public static final String TIMEOUT = "TIMEOUT";
   public static final String NOT_CONFIGURED = "NOT_CONFIGURED";
   public static final String FAILED = "FAILED";
+  private static final String NOT_LIVE = "Version %d of '%s' changes fields that the processes map, so it cannot go "
+      + "live: %s. Change the .dmn file of the project the same way, map the fields in its Business Rule Tasks and "
+      + "deploy it; then activate the version.";
 
   private RuleManagement() {}
 
@@ -137,9 +150,18 @@ public final class RuleManagement {
         .filter(version -> active.map(live -> version.version() > live.version()).orElse(false));
   }
 
-  /** @return the versions of a model, newest first: see {@link #version(ModelVersion)} */
+  /**
+   * @return the versions of a model, newest first: see {@link #version(ModelVersion)}, each with fieldChanges: why it
+   *         cannot go live, empty if it can
+   */
   public static RuleManagementAnswer versions(String model) {
-    return answer(() -> VersionStore.current().versions(model).stream().map(RuleManagement::version).toList());
+    return answer(() -> {
+      var store = VersionStore.current();
+      DmnModelInfo project = projectInfo(model);
+      return store.versions(model).stream()
+          .map(version -> version(version, fieldChanges(project, store.describe(version))))
+          .toList();
+    });
   }
 
   /**
@@ -173,25 +195,34 @@ public final class RuleManagement {
     });
   }
 
-  /** @return valid and messages: the findings of the DMN engine, as text */
+  /** @return valid and messages: the findings of the DMN engine and the types that are not supported, as text */
   public static RuleManagementAnswer validate(String dmn) {
     return answer(() -> {
       var result = RuleEngine.client().validate(dmn);
+      DmnModelInfo info = parsed(dmn);
+      List<String> unsupported = info == null ? List.of() : UnsupportedTypes.of(info);
+      var messages = new ArrayList<String>();
+      result.messages().forEach(message -> messages.add(text(message)));
+      if (!unsupported.isEmpty()) {
+        messages.add(text(Message.error(UnsupportedTypes.summary("The model", unsupported))));
+      }
       var validation = new LinkedHashMap<String, Object>();
-      validation.put("valid", result.valid());
-      validation.put("messages", result.messages().stream().map(RuleManagement::text).toList());
+      validation.put("valid", result.valid() && unsupported.isEmpty());
+      validation.put("messages", messages);
       return validation;
     });
   }
 
   /**
    * Stores a changed model as a new version of a rule owner (source PORTAL). The DMN engine checks it first and
-   * refuses a model with errors (code INVALID_MODEL, the findings in the details). Such a version, once active, is
-   * never replaced by a project deployment.
+   * refuses a model with errors (code INVALID_MODEL, the findings in the details). A model with an input or a result
+   * of a type that is not supported is refused too (code UNSUPPORTED_TYPE). Such a version, once active, is never
+   * replaced by a project deployment. A version that changes fields is stored as a draft, also if it should go live:
+   * its fieldChanges say why.
    *
    * @param activate true: go live now; false: keep it as a draft
-   * @return the version, see {@link #version(ModelVersion)}. Its <code>created</code> is false if exactly this
-   *         content was stored already.
+   * @return the version, see {@link #version(ModelVersion)}, with its fieldChanges. Its <code>created</code> is false
+   *         if exactly this content was stored already.
    */
   public static RuleManagementAnswer save(String model, String dmn, String author, String description, Boolean activate) {
     return answer(() -> {
@@ -199,20 +230,30 @@ public final class RuleManagement {
         throw new RuleEngineApiException(400, RuleEngineApiException.INVALID_REQUEST,
             "A model name and its DMN are required.", null, null);
       }
-      return version(ModelDeployer.register(RuleEngine.client(), VersionStore.current(), model,
+      List<String> changes = fieldChanges(projectInfo(model), parsed(dmn));
+      var stored = ModelDeployer.register(RuleEngine.client(), VersionStore.current(), model,
           RegisterVersionRequest.builder()
               .content(dmn)
               .author(author)
               .description(StringUtils.trimToNull(description))
               .source(VersionSource.PORTAL)
-              .activate(Boolean.TRUE.equals(activate))
-              .build()));
+              .activate(Boolean.TRUE.equals(activate) && changes.isEmpty())
+              .build());
+      return version(stored, changes);
     });
   }
 
-  /** Makes a version live at once. The version that was active is retired. */
+  /**
+   * Makes a version live at once. The version that was active is retired. A version that changes fields, or has a
+   * type that is not supported, is refused.
+   */
   public static RuleManagementAnswer activate(String model, Integer version, String author) {
-    return answer(() -> version(VersionStore.current().activate(model, required(model, version), author, null)));
+    return answer(() -> {
+      var store = VersionStore.current();
+      int number = required(model, version);
+      refuseToGoLive(store, store.version(model, number));
+      return version(store.activate(model, number, author, null));
+    });
   }
 
   public static RuleManagementAnswer retire(String model, Integer version) {
@@ -227,9 +268,54 @@ public final class RuleManagement {
     return version.intValue();
   }
 
-  /** Activates the version that was active before the current one. */
+  /**
+   * Activates the version that was active before the current one, unless it changes fields or has a type that is not
+   * supported.
+   */
   public static RuleManagementAnswer rollback(String model, String author) {
-    return answer(() -> version(VersionStore.current().rollback(model, author)));
+    return answer(() -> {
+      var store = VersionStore.current();
+      store.versions(model).stream().filter(ModelVersion::isActive).findFirst()
+          .map(ModelVersion::previousVersion)
+          .ifPresent(previous -> refuseToGoLive(store, store.version(model, previous)));
+      return version(store.rollback(model, author));
+    });
+  }
+
+  /** A version stored before the types were checked may have one that is not supported. */
+  private static void refuseToGoLive(VersionStore store, ModelVersion version) {
+    DmnModelInfo info = store.describe(version);
+    UnsupportedTypes.refuse(version.model(), info);
+    List<String> changes = fieldChanges(projectInfo(version.model()), info);
+    if (!changes.isEmpty()) {
+      throw new RuleEngineApiException(409, RuleEngineApiException.FIELDS_CHANGED,
+          NOT_LIVE.formatted(version.version(), version.model(), String.join("; ", changes)),
+          changes.stream().map(change -> new Message(Message.WARN, change, null, null)).toList(), null);
+    }
+  }
+
+  /**
+   * @return why the version cannot go live: the fields it changes against the .dmn file of the project. Empty if it
+   *         changes none, or if no project has a file of the model, so that no process maps it.
+   */
+  private static List<String> fieldChanges(DmnModelInfo project, DmnModelInfo version) {
+    return project == null || version == null ? List.of() : FieldChanges.between(project, version);
+  }
+
+  /** @return the fields of the .dmn file of the model in a project of the application; null if there is none */
+  private static DmnModelInfo projectInfo(String model) {
+    return projectFiles().stream().filter(file -> file.model().equals(model)).findFirst()
+        .map(file -> ProjectDmnFiles.load(file).info())
+        .orElse(null);
+  }
+
+  /** @return what the DMN declares; null if it cannot be read, which the DMN engine reports when it is stored */
+  private static DmnModelInfo parsed(String dmn) {
+    try {
+      return DmnModelInfo.parse(dmn);
+    } catch (RuntimeException ex) {
+      return null;
+    }
   }
 
   /**
@@ -250,6 +336,13 @@ public final class RuleManagement {
     map.put("activatedBy", version.activatedBy());
     map.put("previousVersion", version.previousVersion());
     map.put("created", version.created());
+    return map;
+  }
+
+  /** @param fieldChanges why the version cannot go live, see {@link FieldChanges}; empty if it can */
+  static Map<String, Object> version(ModelVersion version, List<String> fieldChanges) {
+    var map = version(version);
+    map.put("fieldChanges", fieldChanges);
     return map;
   }
 

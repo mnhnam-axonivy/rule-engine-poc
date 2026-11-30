@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.axonivy.com/14.0/project/data-class.json",
   "simpleName": "Invoice",
   "namespace": "com.axonivy.utils.rule.engine.demo",
-  "comment": "An invoice with its lines. The Business Rule Task reads customerTier and orderAmount by name, and writes discountPercent and discountReason back.",
+  "comment": "An invoice with its lines. The Business Rule Task maps customerTier and orderAmount to the inputs of the decision, and its results to discountPercent and discountReason.",
   "fields": [
     {
       "name": "number"

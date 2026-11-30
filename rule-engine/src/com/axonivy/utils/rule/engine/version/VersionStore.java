@@ -3,7 +3,10 @@ package com.axonivy.utils.rule.engine.version;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -26,6 +29,16 @@ public final class VersionStore {
 
   private static final Pattern MODEL_NAME = Pattern.compile("[A-Za-z0-9](?:[A-Za-z0-9._-]{0,198}[A-Za-z0-9_-])?");
   private static final Object CHANGES = new Object();
+  private static final int DESCRIBED_VERSIONS = 100;
+  /** What the versions read last decide and need, by the hash of their file: a version is parsed once. */
+  private static final Map<String, DmnModelInfo> DESCRIBED = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
+    private static final long serialVersionUID = 1L;
+
+    @Override
+    protected boolean removeEldestEntry(Map.Entry<String, DmnModelInfo> eldest) {
+      return size() > DESCRIBED_VERSIONS;
+    }
+  });
 
   private final VersionFiles files;
 
@@ -164,7 +177,18 @@ public final class VersionStore {
 
   /** @return what a version decides and needs, read from its DMN file; null if the file cannot be read as DMN */
   public DmnModelInfo describe(ModelVersion version) {
-    return parse(content(version.model(), version.version()));
+    String content = content(version.model(), version.version());
+    // by content, not by version: a model that is deleted and stored again starts with version 1 again
+    String hash = ProjectDmnFiles.hash(content);
+    DmnModelInfo known = DESCRIBED.get(hash);
+    if (known != null) {
+      return known;
+    }
+    DmnModelInfo info = parse(content);
+    if (info != null) {
+      DESCRIBED.put(hash, info);
+    }
+    return info;
   }
 
   /** @return the versions of the model, with the versions whose effective date has been reached activated */

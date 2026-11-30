@@ -1,245 +1,59 @@
 package com.axonivy.utils.rule.engine.mapping;
 
-import java.lang.reflect.Array;
-import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeParseException;
-import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-
-import com.axonivy.utils.rule.engine.dmn.generator.BeanProperties;
-import com.axonivy.utils.rule.engine.dmn.generator.FeelNames;
-
-import ch.ivyteam.ivy.scripting.objects.Date;
-import ch.ivyteam.ivy.scripting.objects.DateTime;
-import ch.ivyteam.ivy.scripting.objects.Duration;
-import ch.ivyteam.ivy.scripting.objects.Time;
 
 /**
- * Converts between process data and the JSON values of the decision runtime.
- * <p>Supported: string, number, boolean, date, date and time, time, duration, enum, nested data class and list.</p>
+ * Converts between process data and the JSON values of the DMN engine. The values are a text, a number and a truth
+ * value: see {@link DmnType} for the types of process data that are mapped. A value of another type is refused, in
+ * both directions.
  */
 public final class ValueConverter {
 
-  private static final int MAX_DEPTH = 10;
+  private static final String UNSUPPORTED_VALUE = "its value has the type %s. Supported are " + DmnType.JAVA_NAMES + ".";
+  private static final String UNSUPPORTED_FIELD = "the field has the type %s. Supported are " + DmnType.JAVA_NAMES + ".";
+  private static final String MISMATCH = "The value '%s' (%s) cannot be converted to %s";
 
   private ValueConverter() {}
 
   /**
    * @param value a value of the process data
-   * @return the value as JSON structure: Map, List, String, Number, Boolean or null
+   * @return the value as JSON gives it to the DMN engine: a String, a Number, a Boolean or null
+   * @throws IllegalArgumentException if the value has a type that is not supported
    */
   public static Object toJson(Object value) {
-    return toJson(value, new IdentityHashMap<>(), 0);
-  }
-
-  private static Object toJson(Object value, IdentityHashMap<Object, Boolean> path, int depth) {
-    if (value == null || value instanceof String || value instanceof Boolean || value instanceof Number) {
+    if (value == null || DmnType.ofValue(value).isPresent()) {
       return value;
     }
-    if (value instanceof Character || value instanceof Enum<?>) {
-      return value instanceof Enum<?> constant ? constant.name() : value.toString();
-    }
-    if (value instanceof Date date) {
-      return LocalDate.of(date.getYear(), date.getMonth(), date.getDay()).toString();
-    }
-    if (value instanceof DateTime dateTime) {
-      return LocalDateTime.of(dateTime.getYear(), dateTime.getMonth(), dateTime.getDay(),
-          dateTime.getHours(), dateTime.getMinutes(), dateTime.getSeconds()).toString() + secondsIfMissing(dateTime);
-    }
-    if (value instanceof Time time) {
-      return String.format("%02d:%02d:%02d", time.getHours(), time.getMinutes(), time.getSeconds());
-    }
-    if (value instanceof Duration duration) {
-      return java.time.Duration.ofSeconds(duration.toNumber()).toString();
-    }
-    if (value instanceof java.sql.Date date) {
-      return date.toLocalDate().toString();
-    }
-    if (value instanceof java.sql.Time time) {
-      return time.toLocalTime().truncatedTo(ChronoUnit.SECONDS).toString();
-    }
-    if (value instanceof java.util.Date date) {
-      return isoSeconds(LocalDateTime.ofInstant(date.toInstant(), ZoneId.systemDefault()));
-    }
-    if (value instanceof java.util.Calendar calendar) {
-      return isoSeconds(LocalDateTime.ofInstant(calendar.toInstant(), calendar.getTimeZone().toZoneId()));
-    }
-    if (value instanceof java.time.temporal.Temporal || value instanceof java.time.temporal.TemporalAmount) {
-      return value.toString();
-    }
-    if (depth >= MAX_DEPTH || path.containsKey(value)) {
-      return null; // a data structure that refers to itself ends here
-    }
-    path.put(value, Boolean.TRUE);
-    try {
-      if (value instanceof Map<?, ?> map) {
-        var json = new LinkedHashMap<String, Object>();
-        map.forEach((key, entry) -> json.put(String.valueOf(key), toJson(entry, path, depth + 1)));
-        return json;
-      }
-      if (value instanceof Collection<?> collection) {
-        var json = new ArrayList<>();
-        collection.forEach(element -> json.add(toJson(element, path, depth + 1)));
-        return json;
-      }
-      if (value.getClass().isArray()) {
-        if (value instanceof byte[]) {
-          return null;
-        }
-        var json = new ArrayList<>();
-        for (int i = 0; i < Array.getLength(value); i++) {
-          json.add(toJson(Array.get(value, i), path, depth + 1));
-        }
-        return json;
-      }
-      var properties = BeanProperties.of(value.getClass());
-      if (properties.isEmpty()) {
-        return value.toString();
-      }
-      var json = new LinkedHashMap<String, Object>();
-      for (var property : properties) {
-        json.put(FeelNames.toFeelName(property.name()), toJson(property.read(value), path, depth + 1));
-      }
-      return json;
-    } finally {
-      path.remove(value);
-    }
-  }
-
-  /** LocalDateTime omits ":00" seconds, FEEL needs them. */
-  private static String secondsIfMissing(DateTime dateTime) {
-    return dateTime.getSeconds() == 0 ? ":00" : "";
-  }
-
-  private static String isoSeconds(LocalDateTime dateTime) {
-    var truncated = dateTime.truncatedTo(ChronoUnit.SECONDS);
-    return truncated.toString() + (truncated.getSecond() == 0 ? ":00" : "");
+    throw new IllegalArgumentException(UNSUPPORTED_VALUE.formatted(value.getClass().getSimpleName()));
   }
 
   /**
    * @param json a value of a decision result
    * @param target the type of the process data field that takes the value
-   * @return the value in the target type
-   * @throws IllegalArgumentException if the value does not fit the type
+   * @return the value in the target type; null for no value
+   * @throws IllegalArgumentException if the type of the field is not supported, or the value does not fit it
    */
   public static Object fromJson(Object json, Type target) {
-    Class<?> type = rawType(target);
+    DmnType type = DmnType.ofJava(target)
+        .orElseThrow(() -> new IllegalArgumentException(UNSUPPORTED_FIELD.formatted(simpleName(target))));
     if (json == null) {
       return null;
     }
-    if (type == Object.class) {
-      return json;
+    if (DmnType.ofValue(json).orElse(null) != type) {
+      throw mismatch(json, target, null);
     }
     try {
-      if (type == String.class || type == CharSequence.class) {
-        return json instanceof String || json instanceof Number || json instanceof Boolean ? json.toString()
-            : String.valueOf(json);
-      }
-      if (type == Boolean.class || type == boolean.class) {
-        return json instanceof Boolean bool ? bool : Boolean.valueOf(json.toString());
-      }
-      if (Number.class.isAssignableFrom(type) || (type.isPrimitive() && type != char.class)) {
-        return toNumber(json, type);
-      }
-      if (type.isEnum()) {
-        return enumConstant(type, json.toString());
-      }
-      if (type == Date.class) {
-        var date = toLocalDate(json.toString());
-        return new Date(date.getYear(), date.getMonthValue(), date.getDayOfMonth());
-      }
-      if (type == DateTime.class) {
-        var dateTime = toLocalDateTime(json.toString());
-        return new DateTime(dateTime.getYear(), dateTime.getMonthValue(), dateTime.getDayOfMonth(),
-            dateTime.getHour(), dateTime.getMinute(), dateTime.getSecond());
-      }
-      if (type == Time.class) {
-        var time = toLocalTime(json.toString());
-        return new Time(time.getHour(), time.getMinute(), time.getSecond());
-      }
-      if (type == Duration.class) {
-        return new Duration(java.time.Duration.parse(json.toString()).getSeconds());
-      }
-      if (type == LocalDate.class) {
-        return toLocalDate(json.toString());
-      }
-      if (type == LocalDateTime.class) {
-        return toLocalDateTime(json.toString());
-      }
-      if (type == LocalTime.class) {
-        return toLocalTime(json.toString());
-      }
-      if (type == OffsetDateTime.class) {
-        return toLocalDateTime(json.toString()).atZone(ZoneId.systemDefault()).toOffsetDateTime();
-      }
-      if (type == ZonedDateTime.class) {
-        return toLocalDateTime(json.toString()).atZone(ZoneId.systemDefault());
-      }
-      if (type == Instant.class) {
-        return toLocalDateTime(json.toString()).atZone(ZoneId.systemDefault()).toInstant();
-      }
-      if (type == java.time.Duration.class) {
-        return java.time.Duration.parse(json.toString());
-      }
-      if (type == java.time.Period.class) {
-        return java.time.Period.parse(json.toString());
-      }
-      if (type == java.util.Date.class) {
-        return java.util.Date.from(toLocalDateTime(json.toString()).atZone(ZoneId.systemDefault()).toInstant());
-      }
-      if (Collection.class.isAssignableFrom(type)) {
-        return toCollection(json, type, elementType(target));
-      }
-      if (type.isArray()) {
-        var elements = (List<?>) toCollection(json, List.class, type.getComponentType());
-        Object array = Array.newInstance(type.getComponentType(), elements.size());
-        for (int i = 0; i < elements.size(); i++) {
-          Array.set(array, i, elements.get(i));
-        }
-        return array;
-      }
-      if (Map.class.isAssignableFrom(type)) {
-        return json;
-      }
-      if (json instanceof Map<?, ?> map) {
-        return toBean(map, type);
-      }
-    } catch (DateTimeParseException | ClassCastException | ArithmeticException ex) {
-      throw mismatch(json, type, ex);
+      return type == DmnType.NUMBER ? toNumber((Number) json, (Class<?>) target) : json;
+    } catch (ArithmeticException ex) {
+      throw mismatch(json, target, ex);
     }
-    throw mismatch(json, type, null);
   }
 
-  private static Object toNumber(Object json, Class<?> type) {
-    BigDecimal number;
-    if (json instanceof BigDecimal decimal) {
-      number = decimal;
-    } else if (json instanceof Number other) {
-      number = new BigDecimal(other.toString());
-    } else {
-      try {
-        number = new BigDecimal(json.toString().trim());
-      } catch (NumberFormatException ex) {
-        throw mismatch(json, type, ex);
-      }
-    }
+  /** @throws ArithmeticException if the number has decimals or is too large for a whole number type */
+  private static Object toNumber(Number json, Class<?> type) {
+    BigDecimal number = json instanceof BigDecimal decimal ? decimal : new BigDecimal(json.toString());
     if (type == Integer.class || type == int.class) {
       return number.intValueExact();
     }
@@ -264,108 +78,31 @@ public final class ValueConverter {
     if (type == BigDecimal.class) {
       return number;
     }
-    // java.lang.Number, the type of an Ivy 'Number' field: whole numbers stay whole
-    if (number.stripTrailingZeros().scale() <= 0) {
+    return wholeOrDecimal(number);
+  }
+
+  /** For java.lang.Number, the type of an Ivy 'Number' field: whole numbers stay whole. */
+  private static Number wholeOrDecimal(BigDecimal number) {
+    if (number.stripTrailingZeros().scale() > 0) {
+      return number.doubleValue();
+    }
+    try {
+      return number.intValueExact();
+    } catch (ArithmeticException tooLarge) {
       try {
-        return number.intValueExact();
-      } catch (ArithmeticException tooLarge) {
-        try {
-          return number.longValueExact();
-        } catch (ArithmeticException evenLarger) {
-          return number;
-        }
-      }
-    }
-    return number.doubleValue();
-  }
-
-  @SuppressWarnings({"unchecked", "rawtypes"})
-  private static Object enumConstant(Class<?> type, String name) {
-    try {
-      return Enum.valueOf((Class<? extends Enum>) type, name);
-    } catch (IllegalArgumentException ex) {
-      throw mismatch(name, type, ex);
-    }
-  }
-
-  private static Object toCollection(Object json, Class<?> type, Type elementType) {
-    Collection<Object> target = Set.class.isAssignableFrom(type)
-        ? new LinkedHashSet<>()
-        : ch.ivyteam.ivy.scripting.objects.List.create();
-    Collection<?> source = json instanceof Collection<?> collection ? collection : List.of(json);
-    for (Object element : source) {
-      target.add(fromJson(element, elementType));
-    }
-    return target;
-  }
-
-  private static Object toBean(Map<?, ?> json, Class<?> type) {
-    Object bean;
-    try {
-      bean = type.getDeclaredConstructor().newInstance();
-    } catch (ReflectiveOperationException ex) {
-      throw mismatch(json, type, ex);
-    }
-    for (var property : BeanProperties.of(type)) {
-      if (!property.isWritable()) {
-        continue;
-      }
-      String key = FeelNames.toFeelName(property.name());
-      if (json.containsKey(key)) {
-        property.write(bean, fromJson(json.get(key), property.type()));
-      } else if (json.containsKey(property.name())) {
-        property.write(bean, fromJson(json.get(property.name()), property.type()));
-      }
-    }
-    return bean;
-  }
-
-  private static LocalDate toLocalDate(String text) {
-    return text.length() > 10 ? toLocalDateTime(text).toLocalDate() : LocalDate.parse(text);
-  }
-
-  private static LocalDateTime toLocalDateTime(String text) {
-    if (text.length() <= 10) {
-      return LocalDate.parse(text).atStartOfDay();
-    }
-    try {
-      return LocalDateTime.parse(text);
-    } catch (DateTimeParseException noLocalDateTime) {
-      try {
-        return OffsetDateTime.parse(text).atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
-      } catch (DateTimeParseException noOffset) {
-        return ZonedDateTime.parse(text).withZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
+        return number.longValueExact();
+      } catch (ArithmeticException evenLarger) {
+        return number;
       }
     }
   }
 
-  private static LocalTime toLocalTime(String text) {
-    try {
-      return LocalTime.parse(text);
-    } catch (DateTimeParseException noLocalTime) {
-      return java.time.OffsetTime.parse(text).toLocalTime();
-    }
+  private static String simpleName(Type type) {
+    return type instanceof Class<?> raw ? raw.getSimpleName() : type.getTypeName();
   }
 
-  private static Class<?> rawType(Type type) {
-    if (type instanceof Class<?> raw) {
-      return raw;
-    }
-    if (type instanceof ParameterizedType parameterized) {
-      return (Class<?>) parameterized.getRawType();
-    }
-    return Object.class;
-  }
-
-  private static Type elementType(Type type) {
-    if (type instanceof ParameterizedType parameterized && parameterized.getActualTypeArguments().length == 1) {
-      return parameterized.getActualTypeArguments()[0];
-    }
-    return Object.class;
-  }
-
-  private static IllegalArgumentException mismatch(Object json, Class<?> type, Exception cause) {
-    return new IllegalArgumentException("The value '" + json + "' (" + json.getClass().getSimpleName()
-        + ") cannot be converted to " + type.getSimpleName(), cause);
+  private static IllegalArgumentException mismatch(Object json, Type type, Exception cause) {
+    return new IllegalArgumentException(
+        MISMATCH.formatted(json, json.getClass().getSimpleName(), simpleName(type)), cause);
   }
 }

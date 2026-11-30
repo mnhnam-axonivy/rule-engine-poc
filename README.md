@@ -127,7 +127,9 @@ rule-engine/discount/2.dmn
   project deployment.
 - `versions.json` is replaced in one step, so a reader sees the old or the new file. Changes are serialized within
   the engine. A version whose effective date has come is activated by the first read after it.
-- The DMN engine checks a DMN file (`/jitdmn/validate`) before it is stored.
+- The DMN engine checks a DMN file (`/jitdmn/validate`) before it is stored. A file with an input or a result that is
+  no text, number or truth value is not stored either (`UNSUPPORTED_TYPE`): see `mapping.DmnType` and
+  `dmn.UnsupportedTypes`.
 - Every evaluation sends the DMN file of the version to the DMN engine; there is nothing to load or keep in step.
 - In the Designer, the file area of the Developer application is under the `work` folder of its engine, which the
   Designer clears when it redeploys the application: versions saved in the Portal are lost there. The files of the
@@ -184,7 +186,7 @@ The contract, tested by `TestRuleManagement` in `rule-engine-test`:
 | `ruleManagementRetire(String,Integer)` | model, version: withdraws a version that is not active, e.g. a version of the application the rule owner does not want |
 
 `error` is null on success, else a map with `code` (UNREACHABLE, TIMEOUT, NOT_CONFIGURED, an error code such as
-INVALID_MODEL or INVALID_STATE, or FAILED), `message` and `details`. Listing versions needs no DMN engine; checking
+INVALID_MODEL, UNSUPPORTED_TYPE or INVALID_STATE, or FAILED), `message` and `details`. Listing versions needs no DMN engine; checking
 and saving in the editor dialog does.
 
 Build the Portal with `mvn install -f portal-components` and `mvn verify -f portal`.
@@ -202,22 +204,26 @@ Build the Portal with `mvn install -f portal-components` and `mvn verify -f port
   change the same model at the same moment are not coordinated.
 - **Dropdown**: the inscription API of 14.0.1 has no single-select and no button. The decision dropdown is the
   multi-select widget, the first selected entry is used.
-- **New DMN...**: without a change event, selecting the entry cannot generate the file at that moment.
-  The file is generated when an inscription mask of the project is opened the next time, or when the element
-  is executed. The selection switches to the generated decision through the config migrator of the element.
-- **Mapping by name only**: inputs and results are always found by name. A value that has to be prepared, or a
-  field with another name, is set in the process data before the element, for example in a Script. Input fields
-  and Output fields only describe a new DMN.
-- **Field picker**: fields are entered as field paths in text fields, until Core delivers a data picker.
+- **New DMN Rule**: a `.dmn` file is created in the menu of a project, Axon Ivy > New > DMN Rule of the VS Code
+  extension in `vscode-designer/`. The Business Rule Task only selects decisions of existing files.
+- **The mask needs the inscription view of this repo**: the inscription API builds the mask without the configuration
+  of the element, so its groups Input and Output hold the mapping fields of every decision of the project. The
+  inscription view in `process-editor/`, which the extension in `vscode-designer/` is built with, shows those of the
+  first selected decision only, as a mapping table. The released Designer shows all of them.
+- **Explicit mapping**: each input of the decision reads the process data chosen for it, a field or a calculation;
+  each result fills the field chosen for it. An input without process data stops the element, a result without a
+  field is not written. An element that maps nothing of its decision, e.g. one saved before the mask had a mapping,
+  finds the fields by name as before, and the Runtime Log says so.
 - **Model names**: the name of a model is the file name of the `.dmn` file.
 - **Packed projects**: an engine keeps a deployed project as its `.iar`; `Project.directory()` is then that file.
   `ProjectDmnFiles` reads the `.dmn` files from it as a zip (under `META-INF/ivy`), so the Business Rule Task and
-  the Portal find them on an engine as in the Designer. Writing a file (New DMN, `RuleEngine.export`)
-  needs the project folder of the Designer.
-- **Inputs of the version that answers**: the Business Rule Task evaluates the active version of the store, and
-  reads the inputs its decision needs, directly or through the decisions it requires, from the DMN file of that
-  version. A version activated in the Portal or through the API may need more than the `.dmn` file of the project,
-  e.g. a column a rule owner added; the task finds them in the process data by name.
+  the Portal find them on an engine as in the Designer. Writing a file (`RuleEngine.export`) needs the project
+  folder of the Designer.
+- **Rules change in the Portal, fields in the project**: a rule owner changes the rules of a model, its conditions
+  and their results. A version that also changes its fields, the decisions with the inputs they need and the results
+  they give, is stored as a draft and cannot go live from the Portal: the processes map the fields of the `.dmn` file
+  of the project. A developer changes that file the same way, maps the fields in the Business Rule Tasks and deploys;
+  then the version can be activated. Its row in the Portal says which fields it changes.
 - **The editor is a project of its own**: `rule-engine-editor` carries the KIE editor (11 MB), so a project that
   only evaluates rules does not. The browser never talks to the DMN engine, which has no authentication; the dialog
   checks and saves on the engine through the connector. Any process can use it, and the Portal shows it in an iframe

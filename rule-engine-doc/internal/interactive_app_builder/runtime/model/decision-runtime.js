@@ -1,8 +1,9 @@
 /**
  * Stand-in for the versions of the application and the DMN engine of the Axon Ivy Rules Engine.
  * It keeps the versions of every model, as the connector stores them in the files of the application
- * (rule-engine: VersionStore), and evaluates the file of the active version as the DMN engine container
- * (the JIT runner of Apache KIE) does with the file that each call brings (rule-engine: Evaluator):
+ * (rule-engine: VersionStore), and evaluates the file of the active version as the DMN engine of the connector
+ * (JitDmnEngine, the DMN engine of the Kogito JIT executor) does with the file that each call brings
+ * (rule-engine: Evaluator):
  *
  *   - content that is already stored does not create another version
  *   - the first version of a model goes live at once
@@ -15,8 +16,6 @@
  */
 import { decisionOf, evaluationOrder, requiredInputs, fingerprint, cloneDmn } from './dmn.js';
 import { evaluateTable, evaluateExpression, FeelError, FeelDate, splitList, literal, same } from './feel.js';
-
-export const RUNTIME_URL = 'http://localhost:8090';
 
 export class RuntimeError extends Error {
   /** @param {string} code  error code of the connector  @param {number} status  HTTP status */
@@ -97,9 +96,8 @@ const plain = value => (value instanceof FeelDate ? value.iso : Array.isArray(va
   : value !== null && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, plain(entry)])) : value);
 
 export class DecisionRuntime {
-  constructor({ url = RUNTIME_URL } = {}) {
-    this.url = url;
-    /** 'running' | 'slow' (answers too late) | 'stopped' (the container is down) */
+  constructor() {
+    /** 'running' | 'slow': a slow DMN engine answers after RuleEngine.TimeoutSeconds */
     this.state = 'running';
     this.models = new Map(); // name → [{ version, status, source, author, dmn, hash, previousVersion }]
   }
@@ -117,7 +115,7 @@ export class DecisionRuntime {
   }
 
   /**
-   * VersionStore.register, after the DMN engine checked the file (POST /jitdmn/validate)
+   * VersionStore.register, after the DMN engine checked the file (DmnEngine.validate)
    * @param {Object} dmn  the model as read by parseDmn
    * @param {{ source?: 'PROJECT'|'PORTAL'|'API', author?: string, activate?: boolean }} [options]
    *   `activate` not set: the store decides by the source of truth rule
@@ -180,7 +178,7 @@ export class DecisionRuntime {
   }
 
   /**
-   * The active version: its file and the input go to the DMN engine, POST /jitdmn/dmnresult
+   * The active version: its file and the input go to the DMN engine, DmnEngine.evaluate(dmn, input)
    * @param {string|null} decision  the decision to evaluate, or null for all decisions of the model
    * @param {Object} input          values by the name of the DMN input
    * @returns {{ model, version, decision, results, matched, calls }}  `matched`: by decision name, the indexes of

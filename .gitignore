@@ -22,11 +22,5 @@ node_modules/
 .idea/
 *.iml
 
-# local values such as RULE_ENGINE_API_KEY, for docker run --env-file .env
-.env
-
-# decision runtime: local database of dev mode
-rule-engine-runtime/data/
-
 # vscode-designer: Node.js and pnpm of package-vscode-extension.ps1
 vscode-designer/.tools/

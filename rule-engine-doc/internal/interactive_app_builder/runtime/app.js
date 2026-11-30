@@ -57,7 +57,7 @@ export class DesignerApp {
     this.dmnEditors = {}; // their editors, by model
     this.dmnControls = {}; // the cells of the open tables, by "<model>:<decision>.r1.o1"
     this.lastHits = {}; // model → { decision → the rules that hit in the last evaluation }
-    this.runtime = new DecisionRuntime(); // stands in for the container; holds the versions of every model
+    this.runtime = new DecisionRuntime(); // stands in for the DMN engine of the connector; holds the versions of every model
     this.ownerDialog = null; // open while a rule owner changes the active version (see editAsRuleOwner)
     this.variablesText = definition.variables || '';
     // source files the lesson shows in editor tabs: { id, file, path, language, text, readOnly }
@@ -616,19 +616,14 @@ export class DesignerApp {
     }
     this.variablesCode.setMarkers([]);
     this.variablesField.setMessage('', '');
-    // what the connector reads (RuleEngineConfig), and whether a call would get through
+    // what the connector reads (RuleEngineConfig), and whether a call gets its answer in time
     const settings = readSettings(yaml.value);
-    const rightUrl = settings.url.replace(/\/+$/, '') === this.runtime.url;
-    const effect = !settings.url ? 'variables.effect.noUrl'
-      : !rightUrl ? 'variables.effect.wrongUrl'
-        : this.runtime.state === 'stopped' ? 'variables.effect.stopped'
-          : this.runtime.state === 'slow' ? 'variables.effect.slow' : 'variables.effect.ok';
+    const effect = this.runtime.state === 'slow' ? 'variables.effect.slow' : 'variables.effect.ok';
     const ok = effect === 'variables.effect.ok';
     info.append(
-      row(t('variables.url'), settings.url || '—', VARIABLES.URL, rightUrl ? 'ok' : 'bad'),
       row(t('variables.timeout'), settings.timeout + ' s', VARIABLES.TIMEOUT),
       row(t('variables.autoDeploy'), t(settings.autoDeploy ? 'variables.on' : 'variables.off'), VARIABLES.AUTO_DEPLOY),
-      h('div.var-effect.' + (ok ? 'ok' : 'bad'), null, icon(ok ? 'check' : 'error', 14), t(effect, { url: this.runtime.url, timeout: settings.timeout })));
+      h('div.var-effect.' + (ok ? 'ok' : 'bad'), null, icon(ok ? 'check' : 'error', 14), t(effect, { timeout: settings.timeout })));
   }
 
   // ── bottom panel ───────────────────────────────────────────────────────────
@@ -1133,7 +1128,7 @@ export class DesignerApp {
     if (this.variablesInfo && this.variablesCode) this.updateVariablesInfo();
   }
 
-  /** 'running' | 'slow' | 'stopped': what `docker start` and `docker stop` do to the container. */
+  /** 'running' | 'slow': whether the DMN engine answers within RuleEngine.TimeoutSeconds. */
   setRuntimeState(state) {
     this.runtime.state = state;
     this.refreshRuntimeViews();

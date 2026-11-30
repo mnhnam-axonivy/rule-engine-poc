@@ -303,6 +303,8 @@ console.log('Tutorial: the path and the pages');
     }
     check(info.tables > 0 && info.links > 0 && info.pager.length > 0 && info.unresolved.length === 0,
       'page ' + id + ': tables, links to other pages, a pager' + (info.unresolved.length ? ', but unresolved: ' + info.unresolved.join(' ') : ' (' + info.pager.join(' / ') + ')'));
+    const leftover = info.text.match(/docker (run|stop|start|ps|rm|logs)|RuleEngine\.Url|localhost:8090|rule:engine:unreachable|jit-runner|swagger-ui|\/q\/health/gi);
+    check(!leftover, 'page ' + id + ' needs no container: no docker command, no URL of a DMN engine, no rule:engine:unreachable' + (leftover ? ', but: ' + leftover.join(', ') : ''));
     if (id === '01') {
       check(['Read a decision table', 'Try other inputs', 'First match wins', 'Conditions', 'Add a rule', 'Several decisions in one model'].every(s => info.sections.includes(s)),
         'page 01 explains DMN: the table, other inputs, the hit policy, conditions, a new rule, several decisions');
@@ -318,6 +320,7 @@ console.log('Tutorial: the path and the pages');
     if (id === '03') {
       check(info.sections.includes('Prerequisites') && info.sections.some(s => s.startsWith('Step 1')) && info.sections.includes('If it does not work'), 'page 03 has the prerequisites, the setup steps and what to do if it does not work');
       check(info.code >= 4, 'page 03 shows its commands as highlighted code (' + info.code + ' blocks)');
+      check(info.text.includes('mvn package -pl rule-engine'), 'page 03 builds the connector, which brings the DMN engine along');
       await shot(page, '03-setup');
     }
     if (id === '04') {
@@ -614,12 +617,12 @@ const lookAround = seen => async (page, key) => {
 };
 
 {
-  // page 03: the first decision, what is stored, a DMN engine that does not answer
+  // page 03: the first decision, what is stored, a DMN engine that answers too late
   let seen = {};
   let page = await playWalkthrough('03',
-    ['request', 'response', 'mapped', 'applied', 'where', 'versionOne', 'lastCall', 'stored', 'unreachable', 'notPriced'],
+    ['request', 'response', 'mapped', 'applied', 'where', 'versionOne', 'lastCall', 'stored', 'timedOut', 'notPriced'],
     ['called', 'sum', 'task', 'request', 'registered', 'response', 'mapped', 'applied', 'log', 'where', 'versionOne', 'lastCall', 'stored',
-      'stopped', 'unreachable', 'caught', 'notPriced'],
+      'slow', 'timedOut', 'caught', 'notPriced'],
     lookAround(seen));
   check(/customerTier = "Silver"/.test(seen.request.quote) && /orderAmount = 9200/.test(seen.request.quote), 'the first run sends the two inputs, the amount the Script summed: ' + seen.request.quote.replace(/\n/g, ', '));
   check(/rule 6:\s+"Silver"\s+\|\s+-\s+→\s+2 · Silver customer/.test(seen.response.quote), 'the first rule that matches decides: ' + seen.response.quote);
@@ -627,7 +630,7 @@ const lookAround = seen => async (page, key) => {
   check(/order 9200\.00 · 2 % · −184\.00 · total 9016\.00/.test(seen.applied.quote), 'the process applies the discount: ' + seen.applied.quote);
   check(/^1:ACTIVE:PROJECT$/.test(seen.versionOne.statuses['invoice-discount']), 'the application holds version 1, active, from the project: ' + seen.versionOne.statuses['invoice-discount']);
   check(seen.stored.tab === 'arch', 'the version is shown in the files of the application');
-  check(/rule:engine:unreachable/.test(seen.unreachable.quote) && seen.notPriced.tab === 'process', 'a stopped runtime: rule:engine:unreachable, caught, path "not priced"');
+  check(/rule:engine:timeout/.test(seen.timedOut.quote) && seen.notPriced.tab === 'process', 'a slow DMN engine: rule:engine:timeout, caught, path "not priced"');
   await shot(page, '03-90-end');
   check(await explore(page) === 'explore', 'after the walkthrough the simulator is editable');
 
@@ -663,14 +666,16 @@ const lookAround = seen => async (page, key) => {
   check(second.percent === 3 && second.version === 2 && second.versions.join() === 'RETIRED,ACTIVE', 'the changed file is version 2 and decides the next run: 3 %');
   await shot(page, '03-93-after-edit');
 
-  // stop the runtime with the switch of the panel: the boundary event catches the error
+  // slow the DMN engine down with the switch of the panel: the boundary event catches the error
   await inApp(page, '.panel-tab[data-tab="runtime"]');
-  await inApp(page, '.rt-switch-btn.stopped');
+  const switches = await page.evaluate(() => [...window.reInteractive.instances()[0].host.shadowRoot.querySelectorAll('.rt-switch-btn')].map(b => b.className.replace('rt-switch-btn ', '').replace(' active', '')).join());
+  check(switches === 'running,slow', 'the DMN engine is in the Axon Ivy Engine: it answers in time or too late, it cannot be stopped: ' + switches);
+  await inApp(page, '.rt-switch-btn.slow');
   await inApp(page, '.run-btn.primary');
   await waitForStatus(page, ['completed', 'failed']);
-  const stopped = await withApp(page, app => ({ status: app.state.status, code: app.data.errorCode, executed: Object.keys(app.visual.executed) }));
-  check(stopped.status === 'completed' && stopped.code === 'rule:engine:unreachable' && stopped.executed.includes('f10'), 'runtime stopped: rule:engine:unreachable is caught, the process ends at "not priced"');
-  await shot(page, '03-94-runtime-stopped');
+  const slow = await withApp(page, app => ({ status: app.state.status, code: app.data.errorCode, executed: Object.keys(app.visual.executed) }));
+  check(slow.status === 'completed' && slow.code === 'rule:engine:timeout' && slow.executed.includes('f10'), 'DMN engine slow: rule:engine:timeout is caught, the process ends at "not priced"');
+  await shot(page, '03-94-runtime-slow');
 
   // Reset puts everything back
   await inApp(page, '.rt-switch-btn.running');
@@ -787,22 +792,34 @@ const lookAround = seen => async (page, key) => {
 // ── Guide 08: Handle errors ──────────────────────────────────────────────────
 {
   const page = await playWalkthrough('08',
-    ['stopped', 'thrown', 'caught', 'code', 'narrow', 'unhandled', 'off', 'notLoaded', 'timeoutSet', 'timedOut'],
-    ['running', 'stopped', 'thrown', 'caught', 'otherPath', 'logged', 'code', 'output', 'narrow', 'unhandled', 'unhandledLog', 'autoDeploy', 'off', 'notLoaded', 'refused',
-      'timeoutVar', 'timeoutSet', 'slow', 'timedOut', 'sameEvent']);
+    ['timeoutSet', 'slow', 'thrown', 'caught', 'code', 'narrow', 'unhandled', 'off', 'notLoaded'],
+    ['timeoutVar', 'timeoutSet', 'slow', 'thrown', 'caught', 'otherPath', 'logged', 'code', 'output', 'narrow', 'unhandled', 'unhandledLog',
+      'autoDeploy', 'off', 'notLoaded', 'refused']);
   check(await explore(page) === 'explore', 'after the walkthrough the simulator is editable');
 
-  console.log('Guide 08: wrong URL in variables.yaml, used like a learner');
+  console.log('Guide 08: a short timeout and a slow DMN engine, used like a learner');
   await inApp(page, '[data-tab="variables"]');
-  await withApp(page, app => app.setVariables(app.variablesText.replace('localhost:8090', 'localhost:8080')));
+  await withApp(page, app => app.setVariables(app.variablesText.replace('TimeoutSeconds: "10"', 'TimeoutSeconds: "2"')));
   await settle(page);
-  const side = await page.evaluate(() => window.reInteractive.instances()[0].host.shadowRoot.querySelector('.editor-variables .var-effect').textContent);
-  check(/rule:engine:unreachable/.test(side), 'a wrong URL in variables.yaml is explained next to the file');
-  await shot(page, '08-90-wrong-url');
+  const sideOf = () => page.evaluate(() => {
+    const side = window.reInteractive.instances()[0].host.shadowRoot.querySelector('.editor-variables .var-side');
+    return { rows: [...side.querySelectorAll('.var-row .var-label')].map(label => label.textContent).join(), effect: side.querySelector('.var-effect').textContent, text: side.textContent };
+  });
+  const inTime = await sideOf();
+  check(inTime.rows === 'Timeout,Store .dmn files' && !/url|8090|container/i.test(inTime.text.replace('no URL to set', '')),
+    'variables.yaml: the timeout and AutoDeploy, no URL of a DMN engine: ' + inTime.rows);
+  await inApp(page, '.panel-tab[data-tab="runtime"]');
+  await inApp(page, '.rt-switch-btn.slow');
+  await inApp(page, '[data-tab="variables"]');
+  await settle(page);
+  const late = await sideOf();
+  check(/After 2 s .*rule:engine:timeout/.test(late.effect), 'a slow DMN engine is explained next to the file: ' + late.effect);
+  await shot(page, '08-90-slow');
   await inApp(page, '[data-tab="process"]');
   await inApp(page, '.run-btn.primary');
   await waitForStatus(page, ['completed', 'failed']);
-  check(await withApp(page, app => app.data.errorCode) === 'rule:engine:unreachable', 'and the run throws rule:engine:unreachable');
+  const timedOut = await withApp(page, app => ({ code: app.data.errorCode, message: app.data.errorMessage }));
+  check(timedOut.code === 'rule:engine:timeout' && /within 2000 ms/.test(timedOut.message), 'and the run throws rule:engine:timeout: ' + timedOut.message);
   await page.close();
 }
 
@@ -891,10 +908,10 @@ const lookAround = seen => async (page, key) => {
   // when rules change
   const seen = {};
   const page = await playWalkthrough('11-3',
-    ['before', 'after', 'sameProcess', 'inputsSent', 'portalDecides', 'stillPortal', 'draftBeside', 'rolledBack', 'backAgain', 'unreachable', 'notPriced'],
+    ['before', 'after', 'sameProcess', 'inputsSent', 'portalDecides', 'stillPortal', 'draftBeside', 'rolledBack', 'backAgain', 'timedOut', 'notPriced'],
     ['before', 'ruleChanged', 'newVersion', 'after', 'sameProcess', 'portalVersion', 'inputsSent', 'portalDecides', 'unchanged', 'withoutField',
       'portalActive', 'fileChanged', 'asDraft', 'stillPortal', 'draftBeside', 'versionList', 'rollbackButton', 'rolledBack', 'backAgain',
-      'stopped', 'unreachable', 'boundary', 'notPriced'],
+      'slow', 'timedOut', 'boundary', 'notPriced'],
     lookAround(seen));
   check(/discount = 2 % .*\(version 1\)/.test(seen.before.quote), 'before: 2 % for the Silver customer: ' + seen.before.quote);
   check(/discount = 3 % .*\(version 2\)/.test(seen.after.quote), 'a changed rule decides as version 2, the process unchanged: ' + seen.after.quote);
@@ -904,7 +921,7 @@ const lookAround = seen => async (page, key) => {
   check(/3:DRAFT:PROJECT/.test(seen.draftBeside.statuses['invoice-discount']), 'the changed file is version 3, a draft: ' + seen.draftBeside.statuses['invoice-discount']);
   check(/1:ACTIVE/.test(seen.rolledBack.statuses['invoice-discount']), 'rolled back in the Portal, version 1 is active: ' + seen.rolledBack.statuses['invoice-discount']);
   check(/discount = 2 % .*\(version 1\)/.test(seen.backAgain.quote), 'and the next run is decided by it: ' + seen.backAgain.quote);
-  check(/rule:engine:unreachable/.test(seen.unreachable.quote) && seen.notPriced.tab === 'process', 'a stopped runtime: rule:engine:unreachable, caught, path "not priced"');
+  check(/rule:engine:timeout/.test(seen.timedOut.quote) && seen.notPriced.tab === 'process', 'a slow DMN engine: rule:engine:timeout, caught, path "not priced"');
   check(await explore(page) === 'explore', 'after the walkthrough the simulator is editable');
   await page.close();
 }

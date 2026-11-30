@@ -451,11 +451,11 @@ test('ivyscript: the Scripts of the demo sum the lines and apply the discount, a
 
 test('settings: what the connector reads from variables.yaml, with its defaults', () => {
   const read = yaml => readSettings(parseYaml(yaml).value);
-  assert.deepEqual(read('Variables:\n  RuleEngine:\n    # the container\n    Url: http://localhost:8090\n    TimeoutSeconds: "3"\n    AutoDeploy: "false"\n'),
-    { url: 'http://localhost:8090', timeout: 3, autoDeploy: false });
-  assert.deepEqual(read('Variables:\n  RuleEngine:\n    Url: http://rules:8080\n'), { url: 'http://rules:8080', timeout: 10, autoDeploy: true });
+  assert.deepEqual(read('Variables:\n  RuleEngine:\n    # a decision\n    TimeoutSeconds: "3"\n    AutoDeploy: "false"\n'),
+    { timeout: 3, autoDeploy: false });
+  assert.deepEqual(read('Variables:\n  RuleEngine:\n    TimeoutSeconds: "0"\n'), { timeout: 10, autoDeploy: true });
   const real = read(readFileSync(fileURLToPath(new URL('../../../../rule-engine/config/variables.yaml', import.meta.url)), 'utf8'));
-  assert.deepEqual([real.url, real.timeout, real.autoDeploy], ['http://localhost:8090', 10, true], 'the variables.yaml of the connector');
+  assert.deepEqual(real, { timeout: 10, autoDeploy: true }, 'the variables.yaml of the connector');
 });
 
 test('ivyscript: the check of a script accepts a field of a nested data class, as a run does', () => {

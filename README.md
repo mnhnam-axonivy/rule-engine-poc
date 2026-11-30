@@ -124,7 +124,7 @@ Evaluating models that change at runtime works without code generation and witho
 
 - The JIT runner of Apache KIE (`jitexecutor` of `incubator-kie-kogito-apps`) compiles the DMN file of each request
   in memory with the DMN engine of Drools, the same engine Kogito uses, and evaluates it. No KieContainer, no
-  restart, no data in the container.
+  restart, no data kept between calls. `JitDmnEngine` does the same inside the Ivy Engine.
 - Kogito's Quarkus extension is not used: it compiles models at build time, which is the opposite of what we need.
 - Versions: Apache KIE 10.2.0. It reads DMN 1.1 to 1.6. The generator writes DMN 1.5, which the KIE editor upgrades
   to 1.6 on save.
@@ -134,8 +134,9 @@ Evaluating models that change at runtime works without code generation and witho
 
 ## Performance baseline (MARP-4893)
 
-The JIT runner compiles the model of every request, so the time grows with the size of the model. Measured against
-the container on the same host (12 core Windows 11 machine), through its REST API, with one client.
+The JIT runner compiles the model of every request, so the time grows with the size of the model. Measured during
+the spike, against the JIT runner in a container on the same host (12 core Windows 11 machine), through its REST API,
+with one client. In the Ivy Engine the call has no HTTP round trip; the compilation is the same.
 
 | Model | Size | First call | mean | p50 | p95 |
 | --- | --- | --- | --- | --- | --- |

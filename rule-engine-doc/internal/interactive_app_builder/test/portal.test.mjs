@@ -3,7 +3,7 @@
  * customer of an invoice; in the Portal the rule owner adds the input customer and a key account rule at the top
  * of the table; the same process gives the same invoice a higher discount. The Business Rule Task has to behave
  * like the connector's RuleTaskExecutor, which sends what the version that answers needs. The real runtime decides
- * the same version in RuleEngineContainerTest.
+ * the same version in RuleEngineJitTest.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,7 +22,7 @@ const text = name => readFileSync(demo(name), 'utf8');
 const json = name => JSON.parse(text(name));
 const DATA = 'dataclass/com/axonivy/utils/rule/engine/demo/';
 const CLASSES = ['Invoice', 'InvoiceLine'];
-const VARIABLES = 'Variables:\n  RuleEngine:\n    Url: http://localhost:8090\n    TimeoutSeconds: "10"\n    AutoDeploy: "true"\n';
+const VARIABLES = 'Variables:\n  RuleEngine:\n    TimeoutSeconds: "10"\n    AutoDeploy: "true"\n';
 
 function setup() {
   const model = loadProcess(json('process/InvoicePricing.p.json'), json(DATA + 'InvoicePricingData.d.json'),

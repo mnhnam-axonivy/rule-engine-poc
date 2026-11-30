@@ -131,10 +131,10 @@ export class BottomPanel {
     const runtime = app.runtime;
     const view = clear(this.runtimeView);
 
-    // the container: where it runs, and whether it answers
-    const states = ['running', 'slow', 'stopped'];
+    // the DMN engine of the connector, in the Axon Ivy Engine: whether it answers in time
+    const states = ['running', 'slow'];
     view.append(h('div.rt-state', { 'data-tour': 'state' },
-      h('span.rt-title', null, icon('database', 14), h('strong', null, t('runtime.title')), h('code', null, runtime.url)),
+      h('span.rt-title', null, icon('database', 14), h('strong', null, t('runtime.title')), h('span.rt-where', null, t('runtime.where'))),
       h('span.rt-switch', { role: 'group', 'aria-label': t('runtime.state') },
         states.map(state => h('button.rt-switch-btn.' + state + (runtime.state === state ? '.active' : ''), {
           type: 'button', 'aria-pressed': String(runtime.state === state), title: t('runtime.state.' + state + '.tip'),
@@ -154,7 +154,7 @@ export class BottomPanel {
     if (!call) return h('div.panel-empty', { 'data-tour': 'call' }, t('runtime.empty'));
     const json = value => (value === undefined ? '' : JSON.stringify(value));
     const box = h('div.rt-call', { 'data-tour': 'call' });
-    if (call.url) box.append(h('div.rt-url', null, h('span.rt-method', null, 'POST'), h('code', null, call.url)));
+    if (call.method) box.append(h('div.rt-api', null, h('span.rt-method', null, 'Java'), h('code', null, call.method)));
 
     if (call.mappings && call.mappings.length) {
       box.append(h('div.msg.user', null,
@@ -219,15 +219,14 @@ export class BottomPanel {
     names.forEach(name => {
       const versions = runtime.versions(name).slice().reverse();
       const active = runtime.active(name);
-      const stopped = runtime.state === 'stopped';
       box.append(h('div.rt-model', { 'data-model': name },
         h('div.rt-model-head', null, h('code', null, name),
           active && active.previousVersion !== null
-            ? h('button.link-btn', { type: 'button', disabled: stopped, 'data-tour': 'rollback', title: t('runtime.rollback.tip', { version: active.previousVersion }), onclick: () => app.rollbackModel(name) },
+            ? h('button.link-btn', { type: 'button', 'data-tour': 'rollback', title: t('runtime.rollback.tip', { version: active.previousVersion }), onclick: () => app.rollbackModel(name) },
               icon('undo', 13), t('runtime.rollback'))
             : null,
           active
-            ? h('button.link-btn', { type: 'button', disabled: stopped, 'data-tour': 'owner', title: t('runtime.owner.tip'), onclick: () => app.editAsRuleOwner(name) },
+            ? h('button.link-btn', { type: 'button', 'data-tour': 'owner', title: t('runtime.owner.tip'), onclick: () => app.editAsRuleOwner(name) },
               icon('settings', 13), t('runtime.owner'))
             : null),
         h('table.rt-table', null,
@@ -238,7 +237,7 @@ export class BottomPanel {
             h('td', null, version.source.toLowerCase()),
             h('td', null, version.author || ''),
             h('td', null, version.status === 'ACTIVE' ? null
-              : h('button.link-btn', { type: 'button', disabled: stopped, title: t('runtime.activate.tip'), onclick: () => app.activateVersion(name, version.version) }, t('runtime.activate')))))))));
+              : h('button.link-btn', { type: 'button', title: t('runtime.activate.tip'), onclick: () => app.activateVersion(name, version.version) }, t('runtime.activate')))))))));
     });
     return box;
   }

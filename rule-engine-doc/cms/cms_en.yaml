@@ -21,7 +21,7 @@ Dialogs:
                 Page02Title: How the rule engine works
                 Page02Desc: The Axon Ivy Engine, the DMN engine next to it, and the way a decision takes between them.
                 Page03Title: Set up and run your first decision
-                Page03Desc: Start the DMN engine, run the demo process and look at the versions it stored.
+                Page03Desc: Build the connector with its DMN engine, run the demo process and look at the versions it stored.
                 Page04Title: Use an existing DMN decision
                 Page04Desc: Select a decision of a .dmn file of your project and map its inputs and results to your process data.
                 Page05Title: Create a new DMN from scratch
@@ -31,9 +31,9 @@ Dialogs:
                 Page07Title: Edit rules in the Portal
                 Page07Desc: A rule owner makes a simple rule complex in the Portal. The same process takes another way, and the rule owner keeps the last word.
                 Page08Title: Handle errors
-                Page08Desc: What happens when the DMN engine is down, slow or a model is unknown, and how the process reacts.
+                Page08Desc: What happens when the DMN engine answers too late or a model is unknown, and how the process reacts.
                 Page09Title: Run it in production
-                Page09Desc: A private DMN engine, a backup of the versions, where the versions come from, sizing, and a checklist.
+                Page09Desc: The DMN engine in the deployment, a backup of the versions, where the versions come from, sizing, and a checklist.
                 Page10Title: Several decisions and the Java API
                 Page10Desc: Models whose decisions build on each other, results with several values, and the rules from Java.
                 Page11Title: Frequently asked questions

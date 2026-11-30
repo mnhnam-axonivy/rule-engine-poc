@@ -8,7 +8,7 @@ const ABOUT_RULES = [
   'It starts empty. A .dmn file of the project becomes a version when a Business Rule Task evaluates it for the first time, and again whenever the file has changed.',
   'The tab Portal stands for the Axon Ivy Portal at Admin Settings › Rule Management. Its editor shows the decision tables and formulas of the DMN editor of Apache KIE; the real one also has the diagram and the data types.',
   'A version saved in the Portal has the source portal. It is never replaced by the project, and the Business Rule Task sends the inputs it needs, also ones the file of the project does not have.',
-  'It listens on http://localhost:8090. Stopped or slow, the Business Rule Task throws the same BPMN errors as with the real container.',
+  'It runs in the simulated engine, as the real one runs in the Axon Ivy Engine. Switched to slow, it answers after RuleEngine.TimeoutSeconds, and the Business Rule Task throws rule:engine:timeout as the real one does.',
   'The Portal login and effective dates are not simulated.'
 ].join('|');
 
@@ -16,13 +16,13 @@ export const strings = {
   en: {
     'lang': 'en',
     'tour.intro.title': 'When rules change',
-    'tour.intro.text': 'Five questions about rules that change, each answered on the invoice discount of the demo project: whether the process has to change, an input added in the Portal, a file that does not decide, a roll back, and a DMN engine that is down.',
+    'tour.intro.text': 'Five questions about rules that change, each answered on the invoice discount of the demo project: whether the process has to change, an input added in the Portal, a file that does not decide, a roll back, and a DMN engine that answers too late.',
     'tour.intro.duration': 'about 4 min',
     'tour.chapter.noChange': 'Do I have to change the process when a rule changes?',
     'tour.chapter.portalInput': 'A rule owner added an input in the Portal. Does the process need a change?',
     'tour.chapter.oldResult': 'I changed the .dmn file, but the old result comes back. Why?',
     'tour.chapter.rollBack': 'How do I go back to the version before?',
-    'tour.chapter.down': 'What happens when the DMN engine is down?',
+    'tour.chapter.slow': 'What happens when the DMN engine answers too late?',
 
     'tour.before.title': 'Before',
     'tour.before.text': 'The sample invoice gets 2 percent: rule 6, "Silver customer", decides.',
@@ -57,10 +57,10 @@ export const strings = {
     'tour.backAgain.title': 'With the next evaluation',
     'tour.backAgain.text': 'No key account discount any more, decided by version 1. Nothing was deployed.',
 
-    'tour.stopped.title': 'The DMN engine is down',
-    'tour.stopped.text': 'The container is stopped, for example for an update.',
-    'tour.unreachable.title': 'rule:engine:unreachable',
-    'tour.unreachable.text': 'The element cannot reach the DMN engine and throws `rule:engine:unreachable`.',
+    'tour.slow.title': 'A slow DMN engine',
+    'tour.slow.text': 'The DMN engine runs in the Axon Ivy Engine and is always there. Here it answers too late, as it may with a very large model on a busy engine.',
+    'tour.timedOut.title': 'rule:engine:timeout',
+    'tour.timedOut.text': 'The element waits as long as `RuleEngine.TimeoutSeconds` says, then gives up and throws `rule:engine:timeout`.',
     'tour.boundary.title': 'Caught on the element',
     'tour.boundary.text': 'The Error Boundary Event with the error code `rule:engine` catches every error of the rule engine.',
     'tour.notPriced.title': 'Another path',

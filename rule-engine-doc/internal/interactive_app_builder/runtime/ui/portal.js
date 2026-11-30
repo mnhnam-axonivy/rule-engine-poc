@@ -11,7 +11,7 @@
  *   versions       every version of a model: open, activate, roll back
  *
  * Parts carry data-tour="…", which is what the walkthrough points at ('portal@check'):
- *   tab, state, list, row:<model>, edit:<model>, versions:<model>, editor, back, title, inputs,
+ *   tab, list, row:<model>, edit:<model>, versions:<model>, editor, back, title, inputs,
  *   addInput, kie, description, check, draft, activate, message, dialog, v<version>, rollback, close
  * and, from the decision table, rule<n>, r<n>.i<n>, r<n>.o<n>, r<n>.n, addRule.
  */
@@ -19,8 +19,6 @@ import { h, clear } from '../util.js';
 import { icon } from './icons.js';
 import { textBox } from './fields.js';
 import { decisionTable } from './dmn-table.js';
-import { readSettings } from '../model/runner.js';
-import { parseYaml } from '../model/yaml.js';
 import { cloneDmn, addInput, logicsOf } from '../model/dmn.js';
 import { validateCondition, validateResult, validateExpression } from '../model/feel.js';
 
@@ -42,18 +40,6 @@ export class PortalView {
   }
 
   // ── what the Portal reads ────────────────────────────────────────────────────
-
-  settings() {
-    const yaml = parseYaml(this.app.variablesText);
-    return readSettings(yaml.errors.length ? {} : yaml.value || {});
-  }
-
-  /** The runtime answers: the URL of variables.yaml is the one of the container, and it runs. */
-  reachable() {
-    const settings = this.settings();
-    const runtime = this.app.runtime;
-    return Boolean(settings.url) && settings.url.replace(/\/+$/, '') === runtime.url && runtime.state !== 'stopped';
-  }
 
   /** The rules: the models of the runtime (of this application) and the files it does not know yet. */
   models() {
@@ -159,7 +145,7 @@ export class PortalView {
    * @returns {Object|null} the version, or null when it was refused
    */
   save(activate) {
-    if (!this.edit || !this.reachable()) return null;
+    if (!this.edit) return null;
     const findings = this.findings();
     if (findings.length) {
       this.messages = [{ tone: 'error', text: this.app.t('portal.msg.refused') }, ...findings.map(text => ({ tone: 'warn', text }))];
@@ -268,14 +254,10 @@ export class PortalView {
 
   renderList() {
     const t = this.app.t;
-    const settings = this.settings();
-    const reachable = this.reachable();
     const rows = this.models();
     clear(this.body).append(
       h('div.portal-intro', null,
-        h('p', null, t('portal.intro')),
-        h('div.portal-state' + (reachable ? '.ok' : '.bad'), { 'data-tour': 'state' },
-          reachable ? t('portal.runtime', { url: settings.url }) : t('portal.unreachable', { url: settings.url || '?' }))),
+        h('p', null, t('portal.intro'))),
       h('table.portal-table', { 'data-tour': 'list' },
         h('thead', null, h('tr', null,
           h('th', null, t('portal.col.rule')), h('th', null, t('portal.col.decisions')), h('th', null, t('portal.col.active')),
@@ -291,11 +273,11 @@ export class PortalView {
           h('td.num', null, String(row.count)),
           h('td.act', null,
             h('button.portal-icon', {
-              type: 'button', 'data-tour': 'edit:' + row.name, title: t('portal.edit'), 'aria-label': t('portal.edit'), disabled: !reachable,
+              type: 'button', 'data-tour': 'edit:' + row.name, title: t('portal.edit'), 'aria-label': t('portal.edit'),
               onclick: () => this.open(row.name)
             }, icon('pencil', 13)),
             h('button.portal-icon', {
-              type: 'button', 'data-tour': 'versions:' + row.name, title: t('portal.showVersions'), 'aria-label': t('portal.showVersions'), disabled: !reachable || !row.onRuntime,
+              type: 'button', 'data-tour': 'versions:' + row.name, title: t('portal.showVersions'), 'aria-label': t('portal.showVersions'), disabled: !row.onRuntime,
               onclick: () => this.showVersions(row.name)
             }, icon('history', 13))))))));
   }
@@ -335,7 +317,7 @@ export class PortalView {
     this.description = this.description || textBox({ placeholder: t('portal.description') });
     this.description.setAttribute('aria-label', t('portal.description'));
     const button = (tour, label, iconName, onclick, primary) => h('button.portal-btn' + (primary ? '.primary' : ''), {
-      type: 'button', 'data-tour': tour, disabled: !this.reachable(), onclick
+      type: 'button', 'data-tour': tour, onclick
     }, icon(iconName, 13), h('span', null, label));
     clear(this.body).append(
       h('div.portal-edit-bar', null,

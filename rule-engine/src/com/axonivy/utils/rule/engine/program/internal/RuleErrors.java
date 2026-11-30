@@ -3,7 +3,6 @@ package com.axonivy.utils.rule.engine.program.internal;
 import com.axonivy.utils.rule.engine.client.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.client.exception.RuleEngineException;
 import com.axonivy.utils.rule.engine.client.exception.RuleEngineTimeoutException;
-import com.axonivy.utils.rule.engine.client.exception.RuleEngineUnreachableException;
 
 import ch.ivyteam.ivy.bpm.error.BpmError;
 
@@ -12,11 +11,9 @@ import ch.ivyteam.ivy.bpm.error.BpmError;
  */
 public final class RuleErrors {
 
-  /** The DMN engine cannot be reached. */
-  public static final String UNREACHABLE = "rule:engine:unreachable";
   /** The DMN engine did not answer within the timeout. */
   public static final String TIMEOUT = "rule:engine:timeout";
-  /** The call was refused: unknown model or decision, invalid DMN file or a failed evaluation. */
+  /** The call was refused or failed: unknown model or decision, invalid DMN file or a failed evaluation. */
   public static final String DMN = "rule:engine:dmn";
   /** The element is not configured completely or process data cannot be mapped to the decision. */
   public static final String MAPPING = "rule:engine:mapping";
@@ -56,15 +53,6 @@ public final class RuleErrors {
   }
 
   private static String code(RuleEngineException ex) {
-    if (ex instanceof RuleEngineTimeoutException) {
-      return TIMEOUT;
-    }
-    if (ex instanceof RuleEngineApiException) {
-      return DMN;
-    }
-    if (ex instanceof RuleEngineUnreachableException) {
-      return UNREACHABLE;
-    }
-    return UNREACHABLE;
+    return ex instanceof RuleEngineTimeoutException ? TIMEOUT : DMN;
   }
 }

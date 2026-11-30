@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.axonivy.utils.rule.engine.RuleEngineConfig.Var;
 import com.axonivy.utils.rule.engine.api.ModelVersion;
 import com.axonivy.utils.rule.engine.api.VersionSource;
 import com.axonivy.utils.rule.engine.editor.RuleEditorController;
@@ -15,7 +14,6 @@ import com.axonivy.utils.rule.engine.test.mock.TestStore;
 import com.axonivy.utils.rule.engine.version.VersionStore;
 
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
-import ch.ivyteam.ivy.environment.AppFixture;
 import ch.ivyteam.ivy.environment.Ivy;
 
 /**
@@ -29,10 +27,9 @@ class TestRuleEditor {
   private static final String DMN = "<definitions xmlns=\"https://www.omg.org/spec/DMN/20230324/MODEL/\" name=\"discount\"/>";
 
   @BeforeEach
-  void setup(AppFixture fixture) {
+  void setup() {
     MockDmnEngine.reset();
     TestStore.clear();
-    fixture.var(Var.URL, MockDmnEngine.url());
   }
 
   @Test
@@ -93,8 +90,8 @@ class TestRuleEditor {
     editor.check();
     assertThat(editor.getNotices()).containsExactly(new Notice("info", "The model discount is valid."));
 
-    MockDmnEngine.onValidate(call -> MockDmnEngine.json(200, """
-        [{"severity":"ERROR","message":"Missing output","sourceId":"_rule3"}]"""));
+    MockDmnEngine.onValidate(call -> """
+        [{"severity":"ERROR","message":"Missing output","sourceId":"_rule3"}]""");
     editor.setDmn(DMN.replace("discount", "discount2"));
     editor.check();
     assertThat(editor.getNotices()).containsExactly(
@@ -152,18 +149,6 @@ class TestRuleEditor {
     assertThat(editor.getNotices()).extracting(Notice::severity).containsExactly("error", "warn");
     assertThat(editor.getNotices().get(1).text()).isEqualTo("ERROR: Rule 3: the input entry 'Goldd' is not an allowed value");
     assertThat(VersionStore.current().exists("invoice-discount")).as("nothing is stored").isFalse();
-  }
-
-  @Test
-  void anUnreachableDmnEngine_stopsChecksAndSaves(AppFixture fixture) {
-    var editor = RuleEditorController.open("invoice-discount", null);
-    fixture.var(Var.URL, "http://127.0.0.1:9");
-
-    editor.save(true);
-
-    assertThat(editor.isSaved()).isFalse();
-    assertThat(editor.getNotices()).extracting(Notice::severity).containsExactly("error");
-    assertThat(editor.getNotices().get(0).text()).contains("not reachable");
   }
 
   @Test

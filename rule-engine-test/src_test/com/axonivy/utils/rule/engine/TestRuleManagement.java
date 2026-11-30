@@ -12,7 +12,6 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.axonivy.utils.rule.engine.RuleEngineConfig.Var;
 import com.axonivy.utils.rule.engine.api.RegisterVersionRequest;
 import com.axonivy.utils.rule.engine.api.VersionSource;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
@@ -23,7 +22,6 @@ import com.axonivy.utils.rule.engine.version.VersionStore;
 
 import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
-import ch.ivyteam.ivy.environment.AppFixture;
 import ch.ivyteam.ivy.environment.Ivy;
 import ch.ivyteam.ivy.process.call.SubProcessCallStartEvent;
 import ch.ivyteam.ivy.process.call.SubProcessCallStartParamCaller;
@@ -50,10 +48,9 @@ class TestRuleManagement {
       "ruleManagementRetire(String,Integer)");
 
   @BeforeEach
-  void setup(AppFixture fixture) {
+  void setup() {
     MockDmnEngine.reset();
     TestStore.clear();
-    fixture.var(Var.URL, MockDmnEngine.url());
   }
 
   @Test
@@ -67,7 +64,6 @@ class TestRuleManagement {
   void info() {
     Map<String, Object> info = (Map<String, Object>) result(call("ruleManagementInfo()", Map.of()));
 
-    assertThat(info).containsEntry("runtimeUrl", MockDmnEngine.url()).containsEntry("reachable", true);
     assertThat((String) info.get("editorLink")).as("the start of the DMN editor dialog").endsWith("/editRule.ivp");
   }
 
@@ -213,16 +209,6 @@ class TestRuleManagement {
     assertThat((String) error.get("message")).startsWith("The model 'invoice-approval' uses types that are not supported");
     assertThat((List<String>) error.get("details")).contains("ERROR: " + date);
     assertThat(VersionStore.current().exists("invoice-approval")).isFalse();
-  }
-
-  @Test
-  void anUnreachableDmnEngine_doesNotStopTheList(AppFixture fixture) {
-    TestStore.store("discount", "discount", "purchaseAmount");
-    fixture.var(Var.URL, "http://127.0.0.1:9");
-
-    assertThat((List<Map<String, Object>>) result(call("ruleManagementModels()", Map.of())))
-        .extracting(model -> model.get("name")).contains("discount");
-    assertThat((Map<String, Object>) result(call("ruleManagementInfo()", Map.of()))).containsEntry("reachable", false);
   }
 
   /** Calls a start of the bridge as the Portal does: found by its signature in the security context. */

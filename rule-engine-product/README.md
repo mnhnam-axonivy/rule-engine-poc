@@ -2,7 +2,7 @@
 
 Use business rules in your processes without writing code. Rules are modelled as
 [DMN](https://www.omg.org/dmn/) decision tables, live as `.dmn` files in your Ivy project and are evaluated
-by the DMN engine of Apache KIE, which runs in a container next to the Axon Ivy Engine.
+by the DMN engine of the Kogito JIT executor of Apache KIE, inside the Axon Ivy Engine.
 
 The Axon Ivy Rules Engine is based on Kogito and Drools from the open source project Apache KIE.
 
@@ -12,7 +12,7 @@ The Axon Ivy Rules Engine is based on Kogito and Drools from the open source pro
   Versions can be activated at an effective date and rolled back. They are files of your Ivy application.
 - **Start from your process data**: New DMN Rule in the menu of a project generates a ready-to-edit `.dmn` file from
   fields of your data classes, and you only fill in the rules.
-- **The DMN engine as Apache KIE publishes it**: you never build an image, and the container keeps no data.
+- **Nothing to run beside the Axon Ivy Engine**: the DMN engine comes with the connector and keeps no data.
   Every evaluation carries the DMN file of the version.
 - **Edit rules in the browser**: the DMN editor of Apache KIE in a dialog, project `rule-engine-editor`, for the
   Portal and any process.
@@ -43,39 +43,19 @@ Change a rule in the browser with the DMN editor dialog of `rule-engine-editor` 
 
 ## Setup
 
-### 1. Start the DMN engine
+### 1. The DMN engine
 
-The DMN engine is the JIT runner of Apache KIE, a container that keeps no data: the versions of the models are files
-of your Ivy application, which sends the file of a version with every evaluation.
-
-```bash
-docker run -d --name axonivy-rule-engine -p 127.0.0.1:8090:8080 \
-       --restart unless-stopped apache/incubator-kie-kogito-jit-runner:10.2.0
-```
-
-| Part | What it does |
-| --- | --- |
-| `-p 127.0.0.1:8090:8080` | The engine on port 8090 of the host, reachable from the host only. |
-| `--restart unless-stopped` | Starts it again with Docker, unless you stopped it. |
-
-The engine has no authentication. Run it where only the Axon Ivy Engine reaches it: on the same host, or in a private
-network of the containers.
-
-`docker stop axonivy-rule-engine` stops it, `docker start axonivy-rule-engine` starts it again. For a new image,
-remove the container with `docker rm -f axonivy-rule-engine` and run it again: nothing is lost.
-
-Check it: `http://localhost:8090/q/health/ready`. Its API is described at `http://localhost:8090/q/swagger-ui`.
+The DMN engine is the one of the Kogito JIT executor of Apache KIE. It comes with the connector and runs inside the
+Axon Ivy Engine: there is nothing to install or start. It keeps no data: the versions of the models are files of your
+Ivy application, which hands the file of a version to the engine with every evaluation.
 
 ### 2. Configure the connector
 
-Set the URL of the DMN engine in the variables of your application.
+The variables of the connector, in the variables of your application:
 
 ```yaml
 @variables.yaml@
 ```
-
-TLS: terminate it at a reverse proxy in front of the DMN engine. Trust settings of the engine side belong to the
-REST client `ruleEngine` in `rest-clients.yaml`.
 
 ### 3. Use the Business Rule Task
 
@@ -131,7 +111,6 @@ catches all of them.
 
 | BPMN error | Raised when |
 | --- | --- |
-| `rule:engine:unreachable` | The DMN engine cannot be reached. |
 | `rule:engine:timeout` | The DMN engine did not answer within `RuleEngine.TimeoutSeconds`. |
 | `rule:engine:dmn` | Unknown model, no active version, unknown decision, invalid DMN file, a DMN file with a type that is not supported, failed evaluation. The error attribute `ruleEngineCode` holds the code, e.g. `NO_ACTIVE_VERSION`. |
 | `rule:engine:mapping` | No decision selected, an input has no process data, a result does not fit its field, or process data or a field has a type that is not supported. |
@@ -195,9 +174,6 @@ then the version can be activated.
 
 The inputs and results of a model are texts, numbers and truth values, see *Types* above. **Check** reports an input
 or a result of another type, for example a date, and such a model is neither saved nor activated.
-
-The browser talks only to the Axon Ivy Engine: the editor is a dialog on the engine, and the engine makes every
-call to the DMN engine. So the DMN engine does not have to be reachable from the browsers of the users.
 
 ## Rule versions
 

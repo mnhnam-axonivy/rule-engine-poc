@@ -8,7 +8,6 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.axonivy.utils.rule.engine.RuleEngineConfig.Var;
 import com.axonivy.utils.rule.engine.api.VersionSource;
 import com.axonivy.utils.rule.engine.client.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.test.mock.MockDmnEngine;
@@ -16,7 +15,6 @@ import com.axonivy.utils.rule.engine.test.mock.TestStore;
 import com.axonivy.utils.rule.engine.version.VersionStore;
 
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
-import ch.ivyteam.ivy.environment.AppFixture;
 
 /**
  * The DMN engine evaluates every decision of a model; the connector answers with the one that was asked for.
@@ -27,21 +25,20 @@ class TestEvaluator {
   private static final String DISCOUNT = TestStore.dmn("discount", "discount", "purchaseAmount");
 
   @BeforeEach
-  void setup(AppFixture fixture) {
+  void setup() {
     MockDmnEngine.reset();
     TestStore.clear();
-    fixture.var(Var.URL, MockDmnEngine.url());
     TestStore.store("discount", DISCOUNT, VersionSource.API, null);
   }
 
   @Test
   void theAskedDecision_answers_whateverTheOthersDo() {
-    MockDmnEngine.onEvaluate(call -> MockDmnEngine.json(200, """
+    MockDmnEngine.onEvaluate(call -> """
         {"decisionResults":[
           {"decisionName":"discount","result":15,"evaluationStatus":"SUCCEEDED","messages":[]},
           {"decisionName":"bonus","result":null,"evaluationStatus":"FAILED",
            "messages":[{"severity":"ERROR","message":"Required dependency 'tier' not found on node 'bonus'"}]}],
-         "messages":[{"severity":"ERROR","message":"Required dependency 'tier' not found on node 'bonus'"}]}"""));
+         "messages":[{"severity":"ERROR","message":"Required dependency 'tier' not found on node 'bonus'"}]}""");
 
     var response = RuleEngine.evaluate("discount", "discount", Map.of("purchaseAmount", 1500));
 

@@ -13,6 +13,7 @@ import com.axonivy.utils.rule.engine.api.EvaluateResponse;
 import com.axonivy.utils.rule.engine.api.ModelVersion;
 import com.axonivy.utils.rule.engine.api.RegisterVersionRequest;
 import com.axonivy.utils.rule.engine.api.VersionSource;
+import com.axonivy.utils.rule.engine.client.DmnEngine;
 import com.axonivy.utils.rule.engine.client.RuleEngineClient;
 import com.axonivy.utils.rule.engine.deploy.Evaluator;
 import com.axonivy.utils.rule.engine.deploy.ModelDeployer;
@@ -24,8 +25,8 @@ import ch.ivyteam.ivy.application.project.Project;
 /**
  * Java API of the Axon Ivy Rules Engine: evaluate decisions and manage the versions of DMN models.
  * <p>This is the API for a Rules UI. The versions are stored in the file area of the application, see
- * {@link VersionStore}. Decisions are evaluated by the DMN engine container that is configured in the variables
- * <code>RuleEngine.*</code>. A change is live as soon as the call returns.</p>
+ * {@link VersionStore}. Decisions are evaluated by the DMN engine of the Kogito JIT executor, in this JVM, see
+ * {@link RuleEngineClient}. A change is live as soon as the call returns.</p>
  *
  * <pre><code>
  * // a business user changed a rule in the editor of the Portal
@@ -38,24 +39,22 @@ import ch.ivyteam.ivy.application.project.Project;
  */
 public final class RuleEngine {
 
+  private static volatile DmnEngine engine;
+
   private RuleEngine() {}
 
-  /** @return a client of the DMN engine container, configured by the variables <code>RuleEngine.*</code> */
+  /** @return a client of the DMN engine, with the timeout of the variable <code>RuleEngine.TimeoutSeconds</code> */
   public static RuleEngineClient client() {
     return client(RuleEngineConfig.fromVariables());
   }
 
   public static RuleEngineClient client(RuleEngineConfig config) {
-    if (config.url().isBlank()) {
-      throw new IllegalStateException("The URL of the DMN engine is not configured. Set the variable "
-          + RuleEngineConfig.Var.URL + ".");
-    }
-    return RuleEngineClient.builder()
-        .baseUrl(config.url())
-        .connectTimeout(config.connectTimeout())
-        .readTimeout(config.timeout())
-        .logRequests(config.logRequests())
-        .build();
+    return RuleEngineClient.builder().engine(engine).timeout(config.timeout()).build();
+  }
+
+  /** Replaces the DMN engine of {@link #client()}, e.g. by a stand-in in tests; null for the default one. */
+  public static void engine(DmnEngine replacement) {
+    engine = replacement;
   }
 
   /**

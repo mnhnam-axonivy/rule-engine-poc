@@ -12,7 +12,6 @@ import java.util.function.Supplier;
 import org.apache.commons.lang3.StringUtils;
 
 import com.axonivy.utils.rule.engine.RuleEngine;
-import com.axonivy.utils.rule.engine.RuleEngineConfig;
 import com.axonivy.utils.rule.engine.api.Message;
 import com.axonivy.utils.rule.engine.api.ModelVersion;
 import com.axonivy.utils.rule.engine.api.RegisterVersionRequest;
@@ -20,7 +19,6 @@ import com.axonivy.utils.rule.engine.api.VersionSource;
 import com.axonivy.utils.rule.engine.api.VersionStatus;
 import com.axonivy.utils.rule.engine.client.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.client.exception.RuleEngineTimeoutException;
-import com.axonivy.utils.rule.engine.client.exception.RuleEngineUnreachableException;
 import com.axonivy.utils.rule.engine.deploy.ModelDeployer;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.FieldChanges;
@@ -46,7 +44,7 @@ import ch.ivyteam.ivy.environment.Ivy;
  * editorLink.</p>
  *
  * <p>Every call answers with a <code>result</code> and an <code>error</code>. On success the error is null.
- * Otherwise it is a map with <code>code</code> (UNREACHABLE, TIMEOUT, NOT_CONFIGURED, an error code such as
+ * Otherwise it is a map with <code>code</code> (TIMEOUT, an error code such as
  * INVALID_MODEL, UNSUPPORTED_TYPE, MODEL_NOT_FOUND, INVALID_STATE or FIELDS_CHANGED, or FAILED), <code>message</code>
  * and <code>details</code> (the findings of the DMN engine, the types that are not supported, or the changed fields,
  * as text).</p>
@@ -65,9 +63,7 @@ public final class RuleManagement {
   /** The process start of the DMN editor dialog: process/RuleEditor.p.json of the project rule-engine-editor */
   public static final String EDITOR_START = "editRule(String,Number)";
 
-  public static final String UNREACHABLE = "UNREACHABLE";
   public static final String TIMEOUT = "TIMEOUT";
-  public static final String NOT_CONFIGURED = "NOT_CONFIGURED";
   public static final String FAILED = "FAILED";
   private static final String NOT_LIVE = "Version %d of '%s' changes fields that the processes map, so it cannot go "
       + "live: %s. Change the .dmn file of the project the same way, map the fields in its Business Rule Tasks and "
@@ -76,21 +72,12 @@ public final class RuleManagement {
   private RuleManagement() {}
 
   /**
-   * @return runtimeUrl (of the DMN engine), reachable and editorLink: the link of the DMN editor dialog, to which the
-   *         parameters model and version (optional) are added; null if the project rule-engine-editor is not deployed
+   * @return editorLink: the link of the DMN editor dialog, to which the parameters model and version (optional) are
+   *         added; null if the project rule-engine-editor is not deployed
    */
   public static RuleManagementAnswer info() {
-    var config = RuleEngineConfig.fromVariables();
     var info = new LinkedHashMap<String, Object>();
-    info.put("runtimeUrl", config.url());
     info.put("editorLink", editorLink());
-    boolean reachable = false;
-    try {
-      reachable = !config.url().isBlank() && RuleEngine.client(config).isReady();
-    } catch (RuntimeException ex) {
-      Ivy.log().debug("Rule management: the DMN engine is not ready", ex);
-    }
-    info.put("reachable", reachable);
     return new RuleManagementAnswer(info, null);
   }
 
@@ -381,15 +368,12 @@ public final class RuleManagement {
   private static RuleManagementAnswer answer(Supplier<Object> call) {
     try {
       return new RuleManagementAnswer(call.get(), null);
-    } catch (RuleEngineUnreachableException ex) {
-      return new RuleManagementAnswer(null, error(UNREACHABLE, ex.getMessage(), List.of()));
     } catch (RuleEngineTimeoutException ex) {
       return new RuleManagementAnswer(null, error(TIMEOUT, ex.getMessage(), List.of()));
     } catch (RuleEngineApiException ex) {
       return new RuleManagementAnswer(null, error(ex.code(), ex.getMessage(), ex.details().stream().map(RuleManagement::text).toList()));
     } catch (IllegalStateException ex) {
-      boolean notConfigured = ex.getMessage() != null && ex.getMessage().contains(RuleEngineConfig.Var.URL);
-      return new RuleManagementAnswer(null, error(notConfigured ? NOT_CONFIGURED : FAILED, ex.getMessage(), List.of()));
+      return new RuleManagementAnswer(null, error(FAILED, ex.getMessage(), List.of()));
     } catch (RuntimeException ex) {
       Ivy.log().error("Rule management: the call failed", ex);
       return new RuleManagementAnswer(null, error(FAILED, StringUtils.defaultIfBlank(ex.getMessage(), ex.getClass().getSimpleName()),

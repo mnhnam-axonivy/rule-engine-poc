@@ -11,6 +11,10 @@
   <artifactId>rule-engine</artifactId>
   <version>14.0.1-SNAPSHOT</version>
   <packaging>iar</packaging>
+  <properties>
+    <!-- the release of Apache KIE -->
+    <kie.version>10.2.0</kie.version>
+  </properties>
 
   <dependencies>
     <dependency>
@@ -24,6 +28,44 @@
     <dependency>
       <groupId>com.axonivy.ivy.api.extension</groupId>
       <artifactId>ivy-java-extension-api</artifactId>
+    </dependency>
+    <!-- the DMN engine of the Kogito JIT executor; its jar jitexecutor-dmn is not used: its META-INF/beans.xml holds
+      no XML element, and the CDI scan of the Axon Ivy web server fails on it -->
+    <dependency>
+      <groupId>org.kie</groupId>
+      <artifactId>kie-dmn-core</artifactId>
+      <version>${kie.version}</version>
+      <exclusions>
+        <!-- provided by the Axon Ivy Engine -->
+        <exclusion>
+          <groupId>org.slf4j</groupId>
+          <artifactId>slf4j-api</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-annotations</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>jakarta.xml.bind</groupId>
+          <artifactId>jakarta.xml.bind-api</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>jakarta.activation</groupId>
+          <artifactId>jakarta.activation-api</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.kie</groupId>
+      <artifactId>kie-dmn-validation</artifactId>
+      <version>${kie.version}</version>
+      <exclusions>
+        <!-- provided by the Axon Ivy Engine -->
+        <exclusion>
+          <groupId>org.slf4j</groupId>
+          <artifactId>slf4j-api</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
   </dependencies>
   <repositories>

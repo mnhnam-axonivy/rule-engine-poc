@@ -5668,34 +5668,6 @@ body.edit-mode {
   color: var(--portal-detail-label-color, var(--text-color));
 }
 
-.rule-runtime-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-top: 0.5rem;
-  font-size: var(--small-font-size, 0.875rem);
-}
-
-.rule-runtime-state::before {
-  content: "";
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--ivy-primary-color-grey-medium);
-}
-
-.rule-runtime-state.ok::before {
-  background: var(--ivy-tertinary-color-green-dark);
-}
-
-.rule-runtime-state.bad {
-  color: var(--ivy-tertinary-color-red-dark);
-}
-
-.rule-runtime-state.bad::before {
-  background: var(--ivy-tertinary-color-red-medium);
-}
-
 .rule-table .rule-file,
 .rule-muted {
   color: var(--ivy-primary-color-grey-medium);

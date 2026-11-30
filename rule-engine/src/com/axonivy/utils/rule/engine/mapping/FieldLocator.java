@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import com.axonivy.utils.rule.engine.mapping.internal.BeanProperties;
+
 /**
  * The fields of the process data that the mapping of a Business Rule Task names, e.g. <code>in.order.amount</code>; for
  * an element that maps nothing yet, the field of a DMN input or result found by its name.

@@ -5,8 +5,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-import com.axonivy.utils.rule.engine.api.Message;
-import com.axonivy.utils.rule.engine.client.exception.RuleEngineApiException;
+import com.axonivy.utils.rule.engine.engine.entity.Message;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.mapping.DmnType;
 
 /**
@@ -15,13 +15,17 @@ import com.axonivy.utils.rule.engine.mapping.DmnType;
  */
 public final class UnsupportedTypes {
 
-  private static final String INPUT = "the input '%s' %s";
-  private static final String OUTPUT = "the output '%s' of the decision '%s' %s";
-  private static final String TYPE = "has the type %s";
-  private static final String NO_TYPE = "has no type";
-  private static final String SUMMARY = "%s uses types that are not supported: %s. Supported are " + DmnType.DMN_NAMES
-      + ".";
-  private static final String THE_MODEL = "The model '%s'";
+  private interface Findings {
+    String INPUT = "the input '%s' %s";
+    String OUTPUT = "the output '%s' of the decision '%s' %s";
+    String TYPE = "has the type %s";
+    String NO_TYPE = "has no type";
+  }
+
+  private interface Summaries {
+    String SUMMARY = "%s uses types that are not supported: %s. Supported are " + DmnType.DMN_NAMES + ".";
+    String THE_MODEL = "The model '%s'";
+  }
 
   private UnsupportedTypes() {}
 
@@ -40,13 +44,13 @@ public final class UnsupportedTypes {
     for (String input : inputs) {
       String type = inputTypes.get(input);
       if (DmnType.ofDmn(type).isEmpty()) {
-        findings.add(INPUT.formatted(input, described(type)));
+        findings.add(Findings.INPUT.formatted(input, described(type)));
       }
     }
     for (var decision : decisions) {
       for (var output : decision.outputs()) {
         if (DmnType.ofDmn(output.type()).isEmpty()) {
-          findings.add(OUTPUT.formatted(output.name(), decision.name(), described(output.type())));
+          findings.add(Findings.OUTPUT.formatted(output.name(), decision.name(), described(output.type())));
         }
       }
     }
@@ -60,8 +64,8 @@ public final class UnsupportedTypes {
   public static void refuse(String model, DmnModelInfo info) {
     List<String> findings = info == null ? List.of() : of(info);
     if (!findings.isEmpty()) {
-      throw new RuleEngineApiException(RuleEngineApiException.BAD_REQUEST, RuleEngineApiException.UNSUPPORTED_TYPE,
-          summary(THE_MODEL.formatted(model), findings), findings.stream().map(Message::error).toList(), null);
+      throw RuleEngineApiException.badRequest(RuleEngineApiException.UNSUPPORTED_TYPE,
+          summary(Summaries.THE_MODEL.formatted(model), findings), findings.stream().map(Message::error).toList(), null);
     }
   }
 
@@ -71,10 +75,10 @@ public final class UnsupportedTypes {
    * @return one sentence with all findings and the supported types
    */
   public static String summary(String what, List<String> findings) {
-    return SUMMARY.formatted(what, String.join("; ", findings));
+    return Summaries.SUMMARY.formatted(what, String.join("; ", findings));
   }
 
   private static String described(String type) {
-    return type == null ? NO_TYPE : TYPE.formatted(type);
+    return type == null ? Findings.NO_TYPE : Findings.TYPE.formatted(type);
   }
 }

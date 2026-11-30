@@ -11,12 +11,17 @@ import ch.ivyteam.ivy.environment.Ivy;
 /** The results of the evaluated decisions, written to the fields the mapping of the element chooses for each. */
 final class ResultMapping {
 
-  private static final String NO_FIELD = "The result '%s' of decision '%s' goes to '%s', which is no field of the "
-      + "process data. Choose a field in the section Output of the Business Rule Task '%s', e.g. in.order.discount.";
-  private static final String NOT_ONE_ROW = "The decision '%s' has the output columns %s, but its result is not one "
-      + "row of them: %s. The Business Rule Task '%s' cannot fill a field per column from it.";
-  private static final String NOTHING_WRITTEN = "The Business Rule Task '%s' maps no result of %s to a field: the "
-      + "decision was evaluated, nothing was written. Choose the fields in the section Output of its mask.";
+  private interface Errors {
+    String NO_FIELD = "The result '%s' of decision '%s' goes to '%s', which is no field of the process data. Choose a "
+        + "field in the section Output of the Business Rule Task '%s', e.g. in.order.discount.";
+    String NOT_ONE_ROW = "The decision '%s' has the output columns %s, but its result is not one row of them: %s. The "
+        + "Business Rule Task '%s' cannot fill a field per column from it.";
+  }
+
+  private interface Logs {
+    String NOTHING_WRITTEN = "The Business Rule Task '%s' maps no result of %s to a field: the decision was "
+        + "evaluated, nothing was written. Choose the fields in the section Output of its mask.";
+  }
 
   private final RuleTaskElement element;
   private final RuleSelection selection;
@@ -57,7 +62,7 @@ final class ResultMapping {
       }
     }
     if (written == 0) {
-      Ivy.log().warn(NOTHING_WRITTEN.formatted(element.name(), selection.described()));
+      Ivy.log().warn(Logs.NOTHING_WRITTEN.formatted(element.name(), selection.described()));
     }
   }
 
@@ -75,7 +80,7 @@ final class ResultMapping {
     if (value instanceof Map<?, ?> entries) {
       return entries;
     }
-    throw RuleErrors.mapping(NOT_ONE_ROW.formatted(decision, columns, value, element.name()));
+    throw RuleErrors.mapping(Errors.NOT_ONE_ROW.formatted(decision, columns, value, element.name()));
   }
 
   /** @return 1 if the result went to the field chosen for it, 0 if no field is chosen */
@@ -85,7 +90,7 @@ final class ResultMapping {
       return 0;
     }
     Type type = data.fieldType(target)
-        .orElseThrow(() -> RuleErrors.mapping(NO_FIELD.formatted(output, decision, target, element.name())));
+        .orElseThrow(() -> RuleErrors.mapping(Errors.NO_FIELD.formatted(output, decision, target, element.name())));
     data.write(target, value, type);
     return 1;
   }

@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import com.axonivy.utils.rule.engine.dmn.internal.DmnModelParser;
+
 /**
  * What a .dmn file offers: its decisions, the inputs each decision needs and the results it gives.
  * Read with the XML parser of the JDK, without a DMN engine, see {@link DmnModelParser}.

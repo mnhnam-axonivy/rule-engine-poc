@@ -3,11 +3,11 @@ package com.axonivy.utils.rule.engine.test.mock;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.axonivy.utils.rule.engine.api.ModelVersion;
-import com.axonivy.utils.rule.engine.api.RegisterVersionRequest;
-import com.axonivy.utils.rule.engine.api.VersionSource;
-import com.axonivy.utils.rule.engine.deploy.ModelDeployer;
+import com.axonivy.utils.rule.engine.version.ModelDeployer;
 import com.axonivy.utils.rule.engine.version.VersionStore;
+import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
+import com.axonivy.utils.rule.engine.version.entity.RegisterVersionRequest;
+import com.axonivy.utils.rule.engine.version.entity.VersionSource;
 
 public final class TestStore {
 

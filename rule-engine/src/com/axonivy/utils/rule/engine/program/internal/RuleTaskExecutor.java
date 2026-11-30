@@ -8,17 +8,17 @@ import org.apache.commons.lang3.StringUtils;
 
 import com.axonivy.utils.rule.engine.RuleEngine;
 import com.axonivy.utils.rule.engine.RuleEngineConfig;
-import com.axonivy.utils.rule.engine.api.EvaluateRequest;
-import com.axonivy.utils.rule.engine.api.EvaluateResponse;
-import com.axonivy.utils.rule.engine.api.ModelVersion;
-import com.axonivy.utils.rule.engine.client.RuleEngineClient;
-import com.axonivy.utils.rule.engine.client.exception.RuleEngineException;
-import com.axonivy.utils.rule.engine.deploy.Evaluator;
-import com.axonivy.utils.rule.engine.deploy.ModelDeployer;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
+import com.axonivy.utils.rule.engine.engine.RuleEngineClient;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineException;
+import com.axonivy.utils.rule.engine.evaluation.Evaluator;
+import com.axonivy.utils.rule.engine.evaluation.entity.EvaluateRequest;
+import com.axonivy.utils.rule.engine.evaluation.entity.EvaluateResponse;
+import com.axonivy.utils.rule.engine.version.ModelDeployer;
 import com.axonivy.utils.rule.engine.version.VersionStore;
+import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
 
 import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.bpm.error.BpmError;
@@ -40,11 +40,16 @@ public class RuleTaskExecutor {
   /** Prefix of the case custom field that stores the model version that produced the result. */
   public static final String VERSION_FIELD_PREFIX = "ruleVersion_";
 
-  private static final String UNREADABLE = "Version %d of model '%s' cannot be read as DMN.";
-  private static final String BY_NAME = "The Business Rule Task '%s' maps none of the inputs and results of %s: it "
-      + "finds them by name in the process data, as before. Map them in its mask.";
-  private static final String UNSUPPORTED = "%s The Business Rule Task '%s' cannot evaluate it.";
-  private static final String VERSION_NOT_REMEMBERED = "Rule engine: version %d of model '%s' not stored on the case: %s";
+  private interface Errors {
+    String UNREADABLE = "Version %d of model '%s' cannot be read as DMN.";
+    String UNSUPPORTED = "%s The Business Rule Task '%s' cannot evaluate it.";
+  }
+
+  private interface Logs {
+    String BY_NAME = "The Business Rule Task '%s' maps none of the inputs and results of %s: it finds them by name in "
+        + "the process data, as before. Map them in its mask.";
+    String VERSION_NOT_REMEMBERED = "Rule engine: version %d of model '%s' not stored on the case: %s";
+  }
 
   private final ProgramContext context;
   private final RuleTaskElement element;
@@ -87,7 +92,7 @@ public class RuleTaskExecutor {
     var resultMapping = new ResultMapping(element, selection, info);
     boolean byName = !inputMapping.mapsAny(inputs) && !resultMapping.mapsAny();
     if (byName) {
-      Ivy.log().warn(BY_NAME.formatted(element.name(), selection.described()));
+      Ivy.log().warn(Logs.BY_NAME.formatted(element.name(), selection.described()));
     }
     var input = byName ? NameMapping.input(inputs, data, selection.described(), element.name())
         : inputMapping.read(inputs, info.inputTypes(), data);
@@ -121,7 +126,7 @@ public class RuleTaskExecutor {
     List<String> findings = UnsupportedTypes.of(info, inputs, selection.decisions(info));
     if (!findings.isEmpty()) {
       String summary = UnsupportedTypes.summary(StringUtils.capitalize(selection.described()), findings);
-      throw RuleErrors.mapping(UNSUPPORTED.formatted(summary, element.name()));
+      throw RuleErrors.mapping(Errors.UNSUPPORTED.formatted(summary, element.name()));
     }
   }
 
@@ -138,7 +143,7 @@ public class RuleTaskExecutor {
   private static DmnModelInfo describe(VersionStore store, ModelVersion version) {
     DmnModelInfo info = store.describe(version);
     if (info == null) {
-      throw new IllegalArgumentException(UNREADABLE.formatted(version.version(), version.model()));
+      throw new IllegalArgumentException(Errors.UNREADABLE.formatted(version.version(), version.model()));
     }
     return info;
   }
@@ -151,7 +156,7 @@ public class RuleTaskExecutor {
         wfCase.customFields().stringField(VERSION_FIELD_PREFIX + model).set(String.valueOf(version));
       }
     } catch (RuntimeException ex) {
-      Ivy.log().debug(VERSION_NOT_REMEMBERED.formatted(version, model, ex.getMessage()));
+      Ivy.log().debug(Logs.VERSION_NOT_REMEMBERED.formatted(version, model, ex.getMessage()));
     }
   }
 }

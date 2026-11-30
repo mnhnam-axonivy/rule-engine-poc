@@ -11,9 +11,11 @@ import java.math.BigInteger;
  */
 public final class ValueConverter {
 
-  private static final String UNSUPPORTED_VALUE = "its value has the type %s. Supported are " + DmnType.JAVA_NAMES + ".";
-  private static final String UNSUPPORTED_FIELD = "the field has the type %s. Supported are " + DmnType.JAVA_NAMES + ".";
-  private static final String MISMATCH = "The value '%s' (%s) cannot be converted to %s";
+  private interface Errors {
+    String UNSUPPORTED_VALUE = "its value has the type %s. Supported are " + DmnType.JAVA_NAMES + ".";
+    String UNSUPPORTED_FIELD = "the field has the type %s. Supported are " + DmnType.JAVA_NAMES + ".";
+    String MISMATCH = "The value '%s' (%s) cannot be converted to %s";
+  }
 
   private ValueConverter() {}
 
@@ -26,7 +28,7 @@ public final class ValueConverter {
     if (value == null || DmnType.ofValue(value).isPresent()) {
       return value;
     }
-    throw new IllegalArgumentException(UNSUPPORTED_VALUE.formatted(value.getClass().getSimpleName()));
+    throw new IllegalArgumentException(Errors.UNSUPPORTED_VALUE.formatted(value.getClass().getSimpleName()));
   }
 
   /**
@@ -37,7 +39,7 @@ public final class ValueConverter {
    */
   public static Object fromJson(Object json, Type target) {
     DmnType type = DmnType.ofJava(target)
-        .orElseThrow(() -> new IllegalArgumentException(UNSUPPORTED_FIELD.formatted(simpleName(target))));
+        .orElseThrow(() -> new IllegalArgumentException(Errors.UNSUPPORTED_FIELD.formatted(simpleName(target))));
     if (json == null) {
       return null;
     }
@@ -103,6 +105,6 @@ public final class ValueConverter {
 
   private static IllegalArgumentException mismatch(Object json, Type type, Exception cause) {
     return new IllegalArgumentException(
-        MISMATCH.formatted(json, json.getClass().getSimpleName(), simpleName(type)), cause);
+        Errors.MISMATCH.formatted(json, json.getClass().getSimpleName(), simpleName(type)), cause);
   }
 }

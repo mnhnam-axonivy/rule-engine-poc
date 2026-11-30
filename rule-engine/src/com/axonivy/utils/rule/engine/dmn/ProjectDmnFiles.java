@@ -2,8 +2,6 @@ package com.axonivy.utils.rule.engine.dmn;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileSystem;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -13,6 +11,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
+
+import com.axonivy.utils.rule.engine.dmn.internal.DmnHash;
+import com.axonivy.utils.rule.engine.dmn.internal.ProjectRoot;
 
 import ch.ivyteam.ivy.application.project.Project;
 import ch.ivyteam.ivy.environment.Ivy;
@@ -29,9 +30,14 @@ public final class ProjectDmnFiles {
   private static final long LISTING_TTL_MILLIS = 3000;
   /** Build output and dependencies hold copies, not sources; so do hidden folders. */
   private static final Set<String> IGNORED_FOLDERS = Set.of("target", "classes", "node_modules");
-  private static final String UNLISTABLE = "Cannot list the .dmn files of project %s";
-  private static final String UNREADABLE = "Cannot read %s";
-  private static final String UNREADABLE_PACKED = "Cannot read the packed project %s";
+
+  private interface Errors {
+    String UNREADABLE = "Cannot read %s";
+  }
+
+  private interface Logs {
+    String UNLISTABLE = "Cannot list the .dmn files of project %s";
+  }
 
   /**
    * @param model name of the model: the file name without extension
@@ -59,10 +65,6 @@ public final class ProjectDmnFiles {
 
   private static final Map<Long, Listing> LISTINGS = new ConcurrentHashMap<>();
   private static final Map<Path, CachedContent> CONTENTS = new ConcurrentHashMap<>();
-  /** Where an .iar keeps the files of the project. */
-  private static final String PACKED_ROOT = "/META-INF/ivy";
-  /** The .iar files of deployed projects, opened as zip file systems. */
-  private static final Map<Path, FileSystem> PACKED = new ConcurrentHashMap<>();
 
   private ProjectDmnFiles() {}
 
@@ -99,7 +101,7 @@ public final class ProjectDmnFiles {
 
   /** @return the files of one project, without the projects it requires */
   public static List<DmnFile> filesOf(Project project) {
-    Path root = root(project.directory());
+    Path root = ProjectRoot.of(project.directory());
     if (root == null) {
       return List.of();
     }
@@ -112,7 +114,7 @@ public final class ProjectDmnFiles {
           .map(path -> new DmnFile(modelName(path), path, project.name(), version(project), application(project)))
           .toList();
     } catch (IOException | RuntimeException ex) {
-      Ivy.log().warn(UNLISTABLE.formatted(project.name()), ex);
+      Ivy.log().warn(Logs.UNLISTABLE.formatted(project.name()), ex);
       return List.of();
     }
   }
@@ -133,7 +135,7 @@ public final class ProjectDmnFiles {
       CONTENTS.put(file.path(), new CachedContent(lastModified, size, loaded));
       return loaded;
     } catch (IOException ex) {
-      throw new IllegalStateException(UNREADABLE.formatted(file.path()), ex);
+      throw new IllegalStateException(Errors.UNREADABLE.formatted(file.path()), ex);
     }
   }
 
@@ -142,41 +144,6 @@ public final class ProjectDmnFiles {
       return new LoadedDmn(file, content, DmnHash.of(content), DmnModelInfo.parse(content), null);
     } catch (IllegalArgumentException ex) {
       return new LoadedDmn(file, content, DmnHash.of(content), null, ex.getMessage());
-    }
-  }
-
-  /**
-   * Where the files of a project are. In the Designer that is the folder of the project. An engine keeps a deployed
-   * project packed: {@link Project#directory()} is then its .iar file, a zip with the files of the project under
-   * META-INF/ivy. Paths into it can be read like any other; they cannot be written.
-   *
-   * @return the root of the files, or null if there is none
-   */
-  public static Path root(Path directory) {
-    if (directory == null) {
-      return null;
-    }
-    if (Files.isDirectory(directory)) {
-      return directory;
-    }
-    if (!Files.isRegularFile(directory)) {
-      return null;
-    }
-    FileSystem packed = PACKED.computeIfAbsent(directory.toAbsolutePath().normalize(), ProjectDmnFiles::open);
-    if (packed == null) {
-      return null;
-    }
-    Path files = packed.getPath(PACKED_ROOT);
-    return Files.isDirectory(files) ? files : packed.getPath("/");
-  }
-
-  private static FileSystem open(Path iar) {
-    try {
-      // stays open: a deployed version of a project never changes, a new one is a new file
-      return FileSystems.newFileSystem(iar);
-    } catch (IOException | RuntimeException ex) {
-      Ivy.log().warn(UNREADABLE_PACKED.formatted(iar), ex);
-      return null;
     }
   }
 

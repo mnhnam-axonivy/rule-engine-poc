@@ -14,8 +14,10 @@ import com.axonivy.utils.rule.engine.mapping.FieldLocator;
  */
 final class NameMapping {
 
-  private static final String UNMAPPED = "No process data field found for the input(s) %s %s. The process data needs a "
-      + "field named like each input, e.g. in.%s, or map the inputs in the Business Rule Task '%s'.";
+  private interface Errors {
+    String UNMAPPED = "No process data field found for the input(s) %s %s. The process data needs a field named like "
+        + "each input, e.g. in.%s, or map the inputs in the Business Rule Task '%s'.";
+  }
 
   private NameMapping() {}
 
@@ -32,7 +34,7 @@ final class NameMapping {
       }
     }
     if (!unmapped.isEmpty()) {
-      throw RuleErrors.mapping(UNMAPPED.formatted(unmapped, selectionDescription, unmapped.get(0), elementName));
+      throw RuleErrors.mapping(Errors.UNMAPPED.formatted(unmapped, selectionDescription, unmapped.get(0), elementName));
     }
     return input;
   }

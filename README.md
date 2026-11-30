@@ -61,17 +61,34 @@ Designer serves it too. To upgrade, put the file of the new release (`npm pack
 A Maven build rewrites the `target` folders of the projects that a running Designer uses: stop the engine of the
 Designer first, or it redeploys the application.
 
+## Packages of the connector
+
+Like Smart Workflow: a package per feature with its API, the details in `internal`, the data types in `entity`.
+Everything is under `com.axonivy.utils.rule.engine`.
+
+| Package | Content |
+| --- | --- |
+| (root) | `BusinessRuleTask`, the program element; `RuleEngine`, the Java API; `RuleEngineConfig` |
+| `engine` | The DMN engine: `RuleEngineClient`, `DmnEngine`, its result, findings and exceptions |
+| `evaluation` | `Evaluator`: evaluates a stored version |
+| `version` | `VersionStore` and `ModelDeployer`: the versions in the file area and their life cycle |
+| `dmn` | What a `.dmn` file declares, the files of the projects, field changes and types that are not supported |
+| `mapping` | Process data and DMN values: types, conversion, fields found by name |
+| `portal` | `RuleManagement`, the bridge to the Portal |
+| `program/internal` | The Business Rule Task: its mask, its configuration (`Conf`), input and result mapping |
+| `utils` | `JsonUtils`, `IvyVar` |
+
 ## How the DMN engine is called
 
-- `client.RuleEngineClient`, built by `RuleEngine.client()`: `validate(dmn)` and `evaluate(dmn, input)` on a
-  `client.DmnEngine`. A call that takes longer than `RuleEngine.TimeoutSeconds` fails with a timeout; a model the
+- `engine.RuleEngineClient`, built by `RuleEngine.client()`: `validate(dmn)` and `evaluate(dmn, input)` on an
+  `engine.DmnEngine`. A call that takes longer than `RuleEngine.TimeoutSeconds` fails with a timeout; a model the
   engine cannot read is `INVALID_MODEL`.
-- `client.internal.JitDmnEngine` does what the Kogito JIT executor does for `/jitdmn/dmnresult` and
+- `engine.internal.JitDmnEngine` does what the Kogito JIT executor does for `/jitdmn/dmnresult` and
   `/jitdmn/validate`: it compiles the DMN file of each call in memory and evaluates all its decisions, or checks it.
   The jar of the executor, `jitexecutor-dmn`, is not used: its `META-INF/beans.xml` holds no XML element, and the
-  CDI scan of the Ivy web server fails on it. `client.DmnResult` is what the connector reads: every decision with its
+  CDI scan of the Ivy web server fails on it. `engine.DmnResult` is what the connector reads: every decision with its
   result, status and findings.
-- `deploy.Evaluator` evaluates a stored version: it hands the DMN file of the version to the engine, keeps the
+- `evaluation.Evaluator` evaluates a stored version: it hands the DMN file of the version to the engine, keeps the
   decision that was asked for and answers `EvaluateResponse`, or `DECISION_NOT_FOUND` and `EVALUATION_FAILED`.
 - Tests replace the DMN engine by `MockDmnEngine` of the test project (`RuleEngine.engine(...)`), which answers in
   the JSON of the executor.

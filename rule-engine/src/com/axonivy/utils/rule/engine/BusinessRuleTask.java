@@ -2,9 +2,9 @@ package com.axonivy.utils.rule.engine;
 
 import java.net.URI;
 
-import com.axonivy.utils.rule.engine.deploy.ModelDeployer;
 import com.axonivy.utils.rule.engine.program.internal.RuleTaskEditor;
 import com.axonivy.utils.rule.engine.program.internal.RuleTaskExecutor;
+import com.axonivy.utils.rule.engine.version.ModelDeployer;
 import com.axonivy.utils.rule.engine.version.VersionStore;
 
 import ch.ivyteam.ivy.application.project.Project;
@@ -24,7 +24,9 @@ import ch.ivyteam.ivy.process.program.ui.ProgramUiBuilder;
  */
 public class BusinessRuleTask implements ProgramExecutor, ProgramEditorUi, ProgramIconDecorator {
 
-  private static final String REGISTERED_LATER = "Rule engine: models are registered with the first evaluation: %s";
+  private interface Logs {
+    String REGISTERED_LATER = "Rule engine: models are registered with the first evaluation: %s";
+  }
 
   @Override
   public AbortableExecution newExecution() {
@@ -66,7 +68,7 @@ public class BusinessRuleTask implements ProgramExecutor, ProgramEditorUi, Progr
       }
       ModelDeployer.deployAll(project, RuleEngine.client(config), VersionStore.current());
     } catch (RuntimeException ex) {
-      Ivy.log().debug(REGISTERED_LATER.formatted(ex.getMessage()));
+      Ivy.log().debug(Logs.REGISTERED_LATER.formatted(ex.getMessage()));
     }
   }
 

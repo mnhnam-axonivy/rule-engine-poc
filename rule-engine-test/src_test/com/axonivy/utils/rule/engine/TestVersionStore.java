@@ -10,13 +10,13 @@ import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.axonivy.utils.rule.engine.api.ModelVersion;
-import com.axonivy.utils.rule.engine.api.RegisterVersionRequest;
-import com.axonivy.utils.rule.engine.api.VersionSource;
-import com.axonivy.utils.rule.engine.api.VersionStatus;
-import com.axonivy.utils.rule.engine.client.exception.RuleEngineApiException;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.test.mock.TestStore;
 import com.axonivy.utils.rule.engine.version.VersionStore;
+import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
+import com.axonivy.utils.rule.engine.version.entity.RegisterVersionRequest;
+import com.axonivy.utils.rule.engine.version.entity.VersionSource;
+import com.axonivy.utils.rule.engine.version.entity.VersionStatus;
 
 import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
 import ch.ivyteam.ivy.scripting.objects.File;

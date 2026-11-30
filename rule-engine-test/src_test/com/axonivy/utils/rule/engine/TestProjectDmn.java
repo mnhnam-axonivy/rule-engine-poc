@@ -14,12 +14,13 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.axonivy.utils.rule.engine.dmn.DmnHash;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.FieldChanges;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
-import com.axonivy.utils.rule.engine.program.internal.RuleTaskConfig;
+import com.axonivy.utils.rule.engine.dmn.internal.DmnHash;
+import com.axonivy.utils.rule.engine.dmn.internal.ProjectRoot;
+import com.axonivy.utils.rule.engine.program.internal.Conf;
 import com.axonivy.utils.rule.engine.program.internal.RuleTaskEditor;
 import com.axonivy.utils.rule.engine.test.mock.TestStore;
 
@@ -115,7 +116,7 @@ class TestProjectDmn {
         zip.write(dmn.getBytes(java.nio.charset.StandardCharsets.UTF_8));
       }
 
-      Path root = ProjectDmnFiles.root(iar);
+      Path root = ProjectRoot.of(iar);
 
       assertThat(root).isNotNull();
       assertThat(root.toString()).isEqualTo("/META-INF/ivy");
@@ -125,7 +126,7 @@ class TestProjectDmn {
       }
       var file = new ProjectDmnFiles.DmnFile("discount", root.resolve("dmn/discount.dmn"), "packed", "1", "app v1");
       assertThat(ProjectDmnFiles.load(file).info().inputNames()).containsExactly("purchaseAmount", "type", "country");
-      assertThat(ProjectDmnFiles.root(Files.createTempDirectory("unpacked"))).as("a project folder is its own root").isNotNull();
+      assertThat(ProjectRoot.of(Files.createTempDirectory("unpacked"))).as("a project folder is its own root").isNotNull();
     } finally {
       try {
         Files.deleteIfExists(iar);
@@ -264,8 +265,8 @@ class TestProjectDmn {
         .containsExactly(RuleTaskEditor.DECISION_GROUP, RuleTaskEditor.INPUT_GROUP, RuleTaskEditor.OUTPUT_GROUP);
     assertThat(ui.labels).as("a help on top of each group, instead of a remark in every row")
         .containsExactly(RuleTaskEditor.DECISION_HELP, RuleTaskEditor.INPUT_HELP, RuleTaskEditor.OUTPUT_HELP);
-    assertThat(ui.fields.get(0)).isEqualTo(RuleTaskConfig.DECISION);
-    var decisions = ui.selects.get(RuleTaskConfig.DECISION);
+    assertThat(ui.fields.get(0)).isEqualTo(Conf.DECISION);
+    var decisions = ui.selects.get(Conf.DECISION);
     assertThat(decisions).extracting(SelectItem::id).contains(
         "discount#discount",
         "invoice-approval#riskLevel", "invoice-approval#approval", "invoice-approval#dueDate",
@@ -288,25 +289,25 @@ class TestProjectDmn {
     var ui = new RecordingUi();
     new BusinessRuleTask().editor(ui.ui());
 
-    String dueDate = RuleTaskConfig.choice("invoice-approval", "dueDate");
-    String approval = RuleTaskConfig.choice("invoice-approval", "approval");
-    String allOfApproval = RuleTaskConfig.choice("invoice-approval", null);
+    String dueDate = Conf.choice("invoice-approval", "dueDate");
+    String approval = Conf.choice("invoice-approval", "approval");
+    String allOfApproval = Conf.choice("invoice-approval", null);
     assertThat(ui.fieldLabels).as("a script field per input and result of a choice, named like it")
-        .containsEntry(RuleTaskConfig.inputKey(dueDate, "invoiceDate"), "invoiceDate")
-        .containsEntry(RuleTaskConfig.outputKey(approval, "approval", "fourEyes"), "fourEyes")
-        .containsEntry(RuleTaskConfig.inputKey(allOfApproval, "amount"), "amount")
-        .containsEntry(RuleTaskConfig.outputKey(allOfApproval, "approval", "fourEyes"), "fourEyes");
+        .containsEntry(Conf.inputKey(dueDate, "invoiceDate"), "invoiceDate")
+        .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), "fourEyes")
+        .containsEntry(Conf.inputKey(allOfApproval, "amount"), "amount")
+        .containsEntry(Conf.outputKey(allOfApproval, "approval", "fourEyes"), "fourEyes");
     assertThat(ui.fieldLabels).as("only the inputs the decision needs")
-        .doesNotContainKey(RuleTaskConfig.inputKey(dueDate, "amount"));
+        .doesNotContainKey(Conf.inputKey(dueDate, "amount"));
     assertThat(ui.fields).as("each field once").doesNotHaveDuplicates();
     assertThat(ui.fieldHelps).as("its type, the tooltip of its row; a type that is not supported says so")
-        .containsEntry(RuleTaskConfig.inputKey(dueDate, "invoiceDate"), "date · " + RuleTaskEditor.NOT_SUPPORTED)
-        .containsEntry(RuleTaskConfig.outputKey(approval, "approval", "fourEyes"), "boolean")
-        .containsEntry(RuleTaskConfig.outputKey(allOfApproval, "approval", "fourEyes"), "boolean · approval");
+        .containsEntry(Conf.inputKey(dueDate, "invoiceDate"), "date · " + RuleTaskEditor.NOT_SUPPORTED)
+        .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), "boolean")
+        .containsEntry(Conf.outputKey(allOfApproval, "approval", "fourEyes"), "boolean · approval");
     assertThat(ui.fieldTypes).as("the Ivy type of the DMN type, which the Designer checks the process data against")
-        .containsEntry(RuleTaskConfig.inputKey("discount#discount", "purchaseAmount"), Number.class)
-        .containsEntry(RuleTaskConfig.inputKey("discount#discount", "type"), String.class)
-        .containsEntry(RuleTaskConfig.outputKey(approval, "approval", "fourEyes"), Boolean.class)
-        .doesNotContainKey(RuleTaskConfig.inputKey(dueDate, "invoiceDate"));
+        .containsEntry(Conf.inputKey("discount#discount", "purchaseAmount"), Number.class)
+        .containsEntry(Conf.inputKey("discount#discount", "type"), String.class)
+        .containsEntry(Conf.outputKey(approval, "approval", "fourEyes"), Boolean.class)
+        .doesNotContainKey(Conf.inputKey(dueDate, "invoiceDate"));
   }
 }

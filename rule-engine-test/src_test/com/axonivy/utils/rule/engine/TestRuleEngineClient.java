@@ -11,11 +11,11 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.axonivy.utils.rule.engine.api.Message;
-import com.axonivy.utils.rule.engine.client.RuleEngineClient;
-import com.axonivy.utils.rule.engine.client.exception.RuleEngineApiException;
-import com.axonivy.utils.rule.engine.client.exception.RuleEngineException;
-import com.axonivy.utils.rule.engine.client.exception.RuleEngineTimeoutException;
+import com.axonivy.utils.rule.engine.engine.RuleEngineClient;
+import com.axonivy.utils.rule.engine.engine.entity.Message;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineException;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineTimeoutException;
 import com.axonivy.utils.rule.engine.test.mock.MockDmnEngine;
 import com.axonivy.utils.rule.engine.test.mock.TestStore;
 

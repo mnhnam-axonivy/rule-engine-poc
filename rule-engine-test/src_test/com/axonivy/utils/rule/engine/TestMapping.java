@@ -8,10 +8,10 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.axonivy.utils.rule.engine.mapping.BeanProperties;
 import com.axonivy.utils.rule.engine.mapping.DmnType;
 import com.axonivy.utils.rule.engine.mapping.FieldLocator;
 import com.axonivy.utils.rule.engine.mapping.ValueConverter;
+import com.axonivy.utils.rule.engine.mapping.internal.BeanProperties;
 import com.axonivy.utils.rule.engine.test.Customer;
 import com.axonivy.utils.rule.engine.test.Segment;
 import com.axonivy.utils.rule.engine.test.TestData;

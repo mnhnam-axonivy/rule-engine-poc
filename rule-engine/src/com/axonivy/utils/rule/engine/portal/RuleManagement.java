@@ -1,6 +1,6 @@
 package com.axonivy.utils.rule.engine.portal;
 
-import static com.axonivy.utils.rule.engine.portal.RuleManagementAnswers.answer;
+import static com.axonivy.utils.rule.engine.portal.internal.RuleManagementAnswers.answer;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -12,19 +12,20 @@ import java.util.TreeMap;
 import org.apache.commons.lang3.StringUtils;
 
 import com.axonivy.utils.rule.engine.RuleEngine;
-import com.axonivy.utils.rule.engine.api.Message;
-import com.axonivy.utils.rule.engine.api.ModelVersion;
-import com.axonivy.utils.rule.engine.api.RegisterVersionRequest;
-import com.axonivy.utils.rule.engine.api.VersionSource;
-import com.axonivy.utils.rule.engine.api.VersionStatus;
-import com.axonivy.utils.rule.engine.client.exception.RuleEngineApiException;
-import com.axonivy.utils.rule.engine.deploy.ModelDeployer;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.FieldChanges;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles.DmnFile;
 import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
+import com.axonivy.utils.rule.engine.engine.entity.Message;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
+import com.axonivy.utils.rule.engine.portal.internal.RuleManagementAnswers;
+import com.axonivy.utils.rule.engine.version.ModelDeployer;
 import com.axonivy.utils.rule.engine.version.VersionStore;
+import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
+import com.axonivy.utils.rule.engine.version.entity.RegisterVersionRequest;
+import com.axonivy.utils.rule.engine.version.entity.VersionSource;
+import com.axonivy.utils.rule.engine.version.entity.VersionStatus;
 
 import ch.ivyteam.ivy.application.app.Application;
 import ch.ivyteam.ivy.environment.Ivy;
@@ -64,15 +65,21 @@ public final class RuleManagement {
 
   public static final String TIMEOUT = "TIMEOUT";
   public static final String FAILED = "FAILED";
-  private static final String NOT_LIVE = "Version %d of '%s' changes fields that the processes map, so it cannot go "
-      + "live: %s. Change the .dmn file of the project the same way, map the fields in its Business Rule Tasks and "
-      + "deploy it; then activate the version.";
-  private static final String NO_MODEL = "There is no model '%s', neither stored nor in a project.";
-  private static final String NO_NAME_OR_DMN = "A model name and its DMN are required.";
-  private static final String WHICH_VERSION = "Which version of '%s' is meant?";
-  private static final String THE_MODEL = "The model";
-  private static final String NO_EDITOR_LINK = "Rule management: no link to the DMN editor";
-  private static final String UNLISTABLE_FILES = "Rule management: cannot list the .dmn files of the projects";
+
+  private interface Errors {
+    String NOT_LIVE = "Version %d of '%s' changes fields that the processes map, so it cannot go live: %s. Change the "
+        + ".dmn file of the project the same way, map the fields in its Business Rule Tasks and deploy it; then "
+        + "activate the version.";
+    String NO_MODEL = "There is no model '%s', neither stored nor in a project.";
+    String NO_NAME_OR_DMN = "A model name and its DMN are required.";
+    String WHICH_VERSION = "Which version of '%s' is meant?";
+    String THE_MODEL = "The model";
+  }
+
+  private interface Logs {
+    String NO_EDITOR_LINK = "Rule management: no link to the DMN editor";
+    String UNLISTABLE_FILES = "Rule management: cannot list the .dmn files of the projects";
+  }
 
   private RuleManagement() {}
 
@@ -99,8 +106,10 @@ public final class RuleManagement {
       var models = new TreeMap<String, Map<String, Object>>(String.CASE_INSENSITIVE_ORDER);
       for (String name : store.models()) {
         var versions = store.versions(name);
+        Integer activeVersion = active(versions).map(ModelVersion::version).orElse(null);
         var shown = activeOrNewest(versions);
-        models.put(name, RuleManagementAnswers.storedModel(name, versions, store.describe(shown), pending(versions)));
+        models.put(name, RuleManagementAnswers.storedModel(name, versions, activeVersion, store.describe(shown),
+            pending(versions)));
       }
       for (DmnFile file : projectFiles()) {
         var model = models.computeIfAbsent(file.model(),
@@ -154,7 +163,7 @@ public final class RuleManagement {
       boolean versionGiven = version != null && version.intValue() > 0;
       if (!versionGiven && !store.exists(model)) {
         var file = projectFile(model).orElseThrow(() -> RuleEngineApiException.notFound(
-            RuleEngineApiException.MODEL_NOT_FOUND, NO_MODEL.formatted(model)));
+            RuleEngineApiException.MODEL_NOT_FOUND, Errors.NO_MODEL.formatted(model)));
         return RuleManagementAnswers.content(model, null, ProjectDmnFiles.load(file).content(), file.project());
       }
       int shown = versionGiven ? version.intValue() : activeOrNewest(store.versions(model)).version();
@@ -170,7 +179,7 @@ public final class RuleManagement {
       var messages = new ArrayList<String>();
       result.messages().forEach(message -> messages.add(RuleManagementAnswers.text(message)));
       if (!unsupported.isEmpty()) {
-        messages.add(RuleManagementAnswers.text(Message.error(UnsupportedTypes.summary(THE_MODEL, unsupported))));
+        messages.add(RuleManagementAnswers.text(Message.error(UnsupportedTypes.summary(Errors.THE_MODEL, unsupported))));
       }
       return RuleManagementAnswers.validation(result.valid() && unsupported.isEmpty(), messages);
     });
@@ -190,7 +199,7 @@ public final class RuleManagement {
   public static RuleManagementAnswer save(String model, String dmn, String author, String description, Boolean activate) {
     return answer(() -> {
       if (StringUtils.isBlank(model) || StringUtils.isBlank(dmn)) {
-        throw RuleEngineApiException.badRequest(RuleEngineApiException.INVALID_REQUEST, NO_NAME_OR_DMN);
+        throw RuleEngineApiException.badRequest(RuleEngineApiException.INVALID_REQUEST, Errors.NO_NAME_OR_DMN);
       }
       List<String> changes = fieldChanges(projectInfo(model), DmnModelInfo.tryParse(dmn).orElse(null));
       var stored = ModelDeployer.register(RuleEngine.client(), VersionStore.current(), model,
@@ -238,7 +247,7 @@ public final class RuleManagement {
 
   private static int required(String model, Integer version) {
     if (version == null || version.intValue() <= 0) {
-      throw RuleEngineApiException.badRequest(RuleEngineApiException.INVALID_REQUEST, WHICH_VERSION.formatted(model));
+      throw RuleEngineApiException.badRequest(RuleEngineApiException.INVALID_REQUEST, Errors.WHICH_VERSION.formatted(model));
     }
     return version.intValue();
   }
@@ -253,9 +262,9 @@ public final class RuleManagement {
     UnsupportedTypes.refuse(version.model(), info);
     List<String> changes = fieldChanges(projectInfo(version.model()), info);
     if (!changes.isEmpty()) {
-      throw new RuleEngineApiException(RuleEngineApiException.CONFLICT, RuleEngineApiException.FIELDS_CHANGED,
-          NOT_LIVE.formatted(version.version(), version.model(), String.join("; ", changes)),
-          changes.stream().map(change -> new Message(Message.WARN, change, null, null)).toList(), null);
+      throw RuleEngineApiException.conflict(RuleEngineApiException.FIELDS_CHANGED,
+          Errors.NOT_LIVE.formatted(version.version(), version.model(), String.join("; ", changes)),
+          changes.stream().map(change -> new Message(Message.WARN, change, null, null)).toList());
     }
   }
 
@@ -284,7 +293,7 @@ public final class RuleManagement {
           .map(start -> start.getLink().getRelative())
           .orElse(null);
     } catch (RuntimeException ex) {
-      Ivy.log().debug(NO_EDITOR_LINK, ex);
+      Ivy.log().debug(Logs.NO_EDITOR_LINK, ex);
       return null;
     }
   }
@@ -299,7 +308,7 @@ public final class RuleManagement {
           .forEach(files::add);
       return files;
     } catch (RuntimeException ex) {
-      Ivy.log().warn(UNLISTABLE_FILES, ex);
+      Ivy.log().warn(Logs.UNLISTABLE_FILES, ex);
       return List.of();
     }
   }

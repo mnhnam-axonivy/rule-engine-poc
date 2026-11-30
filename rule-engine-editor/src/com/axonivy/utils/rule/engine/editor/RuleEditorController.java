@@ -7,10 +7,10 @@ import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 
-import com.axonivy.utils.rule.engine.api.VersionStatus;
 import com.axonivy.utils.rule.engine.portal.RuleManagement;
 import com.axonivy.utils.rule.engine.portal.RuleManagementAnswer;
 import com.axonivy.utils.rule.engine.version.VersionStore;
+import com.axonivy.utils.rule.engine.version.entity.VersionStatus;
 
 import ch.ivyteam.ivy.environment.Ivy;
 

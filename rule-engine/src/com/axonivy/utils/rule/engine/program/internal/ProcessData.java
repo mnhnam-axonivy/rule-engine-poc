@@ -20,9 +20,12 @@ class ProcessData {
   /** The variable of the process data in IvyScript. */
   static final String VARIABLE = "in";
   private static final String RESULT = "result";
-  private static final String UNREADABLE = "Cannot read the input field %s: %s";
-  private static final String UNSUPPORTED = "Cannot map %s to an input: %s";
-  private static final String UNWRITABLE = "Cannot write the result to %s: %s";
+
+  private interface Errors {
+    String UNREADABLE = "Cannot read the input field %s: %s";
+    String UNSUPPORTED = "Cannot map %s to an input: %s";
+    String UNWRITABLE = "Cannot write the result to %s: %s";
+  }
 
   private final ProgramContext context;
   private final Object data;
@@ -51,7 +54,7 @@ class ProcessData {
     try {
       return ValueConverter.toJson(value);
     } catch (IllegalArgumentException ex) {
-      throw RuleErrors.mapping(UNSUPPORTED.formatted(expression, ex.getMessage()), ex);
+      throw RuleErrors.mapping(Errors.UNSUPPORTED.formatted(expression, ex.getMessage()), ex);
     }
   }
 
@@ -66,7 +69,7 @@ class ProcessData {
     try {
       return context.script().executeExpression(expression, Object.class).orElse(null);
     } catch (RuntimeException ex) {
-      throw RuleErrors.mapping(UNREADABLE.formatted(expression, ex.getMessage()), ex);
+      throw RuleErrors.mapping(Errors.UNREADABLE.formatted(expression, ex.getMessage()), ex);
     }
   }
 
@@ -100,7 +103,7 @@ class ProcessData {
     try {
       converted = ValueConverter.fromJson(value, type);
     } catch (IllegalArgumentException ex) {
-      throw RuleErrors.mapping(UNWRITABLE.formatted(expression, ex.getMessage()), ex);
+      throw RuleErrors.mapping(Errors.UNWRITABLE.formatted(expression, ex.getMessage()), ex);
     }
     try {
       if (converted == null) {
@@ -109,7 +112,7 @@ class ProcessData {
         context.script().variable(RESULT, converted).executeScript(expression + " = " + RESULT + ";");
       }
     } catch (RuntimeException ex) {
-      throw RuleErrors.mapping(UNWRITABLE.formatted(expression, ex.getMessage()), ex);
+      throw RuleErrors.mapping(Errors.UNWRITABLE.formatted(expression, ex.getMessage()), ex);
     }
   }
 }

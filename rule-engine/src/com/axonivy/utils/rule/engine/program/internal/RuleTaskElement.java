@@ -27,6 +27,6 @@ final class RuleTaskElement {
 
   /** @return the entries selected in the decision dropdown */
   List<String> selectedDecisions() {
-    return context.config().getList(RuleTaskConfig.DECISION);
+    return context.config().getList(Conf.DECISION);
   }
 }

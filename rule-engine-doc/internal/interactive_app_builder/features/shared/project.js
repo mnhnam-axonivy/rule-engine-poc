@@ -16,8 +16,6 @@ export * from './invoice.js';
 /** The settings of the connector, as the tutorial sets them up (rule-engine/config/variables.yaml). */
 export const VARIABLES = `Variables:
   RuleEngine:
-    # URL of the DMN engine, the container
-    Url: http://localhost:8090
     # Seconds to wait for a decision
     TimeoutSeconds: "10"
     # Store the .dmn files of the project as versions
@@ -51,6 +49,6 @@ export const ABOUT_RULES = [
   'A version from the project goes live as long as the active version also came from a project. A version activated by a rule owner is never replaced by the project.',
   'It evaluates decision tables with the hit policies FIRST, UNIQUE and COLLECT, FEEL literal expressions and contexts, and the functions (business knowledge models) of a model, as the DMN engine does.',
   'It checks the inputs against their types: a value outside the allowed values, or null where they do not allow it, is refused.',
-  'It listens on http://localhost:8090. Stopped, slow, or with another URL in variables.yaml, the Business Rule Task throws the same BPMN errors as with the real container.',
+  'It runs in the simulated engine, as the real one runs in the Axon Ivy Engine. Switched to slow, it answers after RuleEngine.TimeoutSeconds, and the Business Rule Task throws rule:engine:timeout as the real one does.',
   'Effective dates are not simulated.'
 ].join('|');

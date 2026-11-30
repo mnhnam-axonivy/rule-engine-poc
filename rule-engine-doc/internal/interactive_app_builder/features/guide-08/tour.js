@@ -1,5 +1,5 @@
 /**
- * Guide 08 — the walkthrough. Four chapters, each starting from the project as the tutorial
+ * Guide 08 — the walkthrough. Three chapters, each starting from the project as the tutorial
  * ships it; the notes are in text.js. See runtime/ui/tour.js for what the director `d` can do.
  */
 import { ELEMENTS } from '../shared/project.js';
@@ -15,12 +15,17 @@ async function showLog(d, note) {
   await d.panel(null);
 }
 
-/** 1 — the container is down: the element throws, the boundary event catches. */
-async function unreachable(d) {
+/** 1 — the DMN engine answers too late: the element throws, the boundary event catches. */
+async function timeout(d) {
+  await d.tab('variables');
+  await d.note('timeoutVar', { target: 'vars@TimeoutSeconds' });
+  d.focus('vars@TimeoutSeconds');
+  await d.edit('vars', text => text.replace('TimeoutSeconds: "10"', 'TimeoutSeconds: "2"'));
+  await d.note('timeoutSet', { target: 'vars@TimeoutSeconds', wait: 1800 });
+  await d.tab('process');
   await d.panel('runtime');
-  await d.note('running', { target: 'runtime:state' });
-  await d.runtime('stopped');
-  await d.note('stopped', { target: 'runtime:state' });
+  await d.runtime('slow');
+  await d.note('slow', { target: 'runtime:state' });
   await d.panel(null);
   await d.run({
     on: {
@@ -41,10 +46,10 @@ async function catchError(d) {
   await d.note('output', { target: 'field:' + BOUNDARY + '.code' });
   await d.open(BOUNDARY, 'error');
   d.focus(field);
-  await d.edit(BOUNDARY + '.errorCode', 'rule:engine:timeout');
+  await d.edit(BOUNDARY + '.errorCode', 'rule:engine:dmn');
   await d.note('narrow', { target: field, wait: 2200 });
   await d.close();
-  await d.runtime('stopped');
+  await d.runtime('slow');
   await d.run({ fast: true });
   await d.note('unhandled', { target: 'el:' + RULE_TASK });
   await showLog(d, 'unhandledLog');
@@ -65,30 +70,10 @@ async function missing(d) {
   await d.note('refused', { target: 'el:' + BOUNDARY });
 }
 
-/** 4 — a runtime that answers too late. */
-async function timeout(d) {
-  await d.tab('variables');
-  await d.note('timeoutVar', { target: 'vars@TimeoutSeconds' });
-  d.focus('vars@TimeoutSeconds');
-  await d.edit('vars', text => text.replace('TimeoutSeconds: "10"', 'TimeoutSeconds: "2"'));
-  await d.note('timeoutSet', { target: 'vars@TimeoutSeconds', wait: 1800 });
-  await d.tab('process');
-  await d.panel('runtime');
-  await d.runtime('slow');
-  await d.note('slow', { target: 'runtime:state' });
-  await d.panel(null);
-  await d.run({
-    fast: true,
-    on: { 'rule:failed': ({ call }) => d.note('timedOut', { quote: errorOf(call) }) }
-  });
-  await d.note('sameEvent', { target: 'el:' + BOUNDARY });
-}
-
 export const tour = {
   chapters: [
-    { id: 'unreachable', play: unreachable },
+    { id: 'timeout', play: timeout },
     { id: 'catch', play: catchError },
-    { id: 'missing', play: missing },
-    { id: 'timeout', play: timeout }
+    { id: 'missing', play: missing }
   ]
 };

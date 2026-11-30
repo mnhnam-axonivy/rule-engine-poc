@@ -1023,17 +1023,17 @@ div.dmn-expression .input { width: 100%; font: 12.5px/1.5 var(--mono); }
 .rt-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 12.5px; }
 .rt-title { display: inline-flex; align-items: center; gap: 7px; }
 .rt-title strong { color: #fff; }
-.rt-title code, .rt-url code, .rt-model-head code { color: #9cc3ff; font: 12px var(--mono); }
+.rt-where { color: var(--muted); font-size: 12px; }
+.rt-api code, .rt-model-head code { color: #9cc3ff; font: 12px var(--mono); }
 .rt-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
 .rt-switch-btn { padding: 3px 10px; border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
 .rt-switch-btn:first-child { border-left: 0; }
 .rt-switch-btn:hover { background: #3a3a3a; }
 .rt-switch-btn.active.running { background: #1f6f3a; color: #fff; }
 .rt-switch-btn.active.slow { background: #7a5a16; color: #fff; }
-.rt-switch-btn.active.stopped { background: #7a2a2a; color: #fff; }
 .rt-hint { color: var(--faint); font-size: 12px; }
 .rt-call { display: grid; gap: 7px; }
-.rt-url { display: flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
+.rt-api { display: flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
 .rt-method { padding: 0 6px; border-radius: 3px; background: #33507a; color: #fff; font: 600 10.5px/16px var(--mono); }
 .rt-map { border-collapse: collapse; font: 12px/1.5 var(--mono); }
 .rt-map td { padding: 0 14px 0 0; vertical-align: top; }
@@ -1266,11 +1266,6 @@ div.dmn-expression .input { width: 100%; font: 12.5px/1.5 var(--mono); }
 .portal-msg.error { border-color: #e53935; background: #fde2e2; color: #7f1d1d; }
 .portal-msg.warn { border-color: #f2b705; background: #fff6d9; color: #5c4400; font-weight: 500; }
 .portal-intro p { max-width: 62em; margin: 0 0 6px; color: #555; }
-.portal-state { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 14px; color: #555; font-size: 12.5px; }
-.portal-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #9e9e9e; }
-.portal-state.ok::before { background: #2e9b6f; }
-.portal-state.bad { color: #c62828; }
-.portal-state.bad::before { background: #e53935; }
 .portal-table { width: 100%; border-collapse: collapse; }
 .portal-table th { padding: 9px 8px; border-bottom: 1px solid #dcdcdc; color: #333; font-weight: 600; text-align: left; }
 .portal-table td { padding: 9px 8px; border-bottom: 1px solid #ececec; vertical-align: middle; }

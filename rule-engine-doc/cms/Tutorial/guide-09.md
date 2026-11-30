@@ -1,21 +1,16 @@
 # Run it in production
 
-On your machine the DMN engine runs next to the Designer, reachable from your computer only. In production it decides with the rules a business depends on. This page lists what changes on the way there.
+On your machine the DMN engine runs inside the Designer. In production it runs inside the Axon Ivy Engine of your application, and decides with the rules a business depends on. This page lists what changes on the way there.
 
 The variables are those of [Set up and run your first decision]. They are set per application, in the Engine Cockpit or in the `variables.yaml` of the deployed project.
 
 ---
 
-## Keep the DMN engine private
+## Deploy the DMN engine with the connector
 
-The DMN engine, the JIT runner of Apache KIE, has no authentication: anybody who reaches it can let it evaluate any model. Run it where only the Axon Ivy Engine reaches it:
+The DMN engine comes in the `.iar` of `rule-engine`: the Maven build puts its jars into it. Deploy `rule-engine` with your project, and the engine has a DMN engine. There is nothing else to run next to it: no container, no port, no URL, and no network between the connector and the DMN engine that would have to be protected.
 
-- in a private network of the containers, without a published port, or
-- on the host of the engine, with the port bound to `127.0.0.1`, as on [Set up and run your first decision].
-
-Keep it away from the browsers of your users. The Portal and the connector call it from the engine, so only the engine needs to reach it. The editor dialog, project `rule-engine-editor`, also checks and saves through the engine. Deploy it only where rules are changed in the browser: an application that only evaluates rules does not need it. For now anybody who reaches the engine may open its process start `RuleEditor/editRule.ivp`; a permission comes later. In production rule owners use it in the Portal, as on [Edit rules in the Portal].
-
-For HTTPS, terminate TLS at a reverse proxy in front of the DMN engine. Trust settings on the engine side belong to the REST client `ruleEngine` of the connector.
+The editor dialog, project `rule-engine-editor`, checks and saves through the engine. Deploy it only where rules are changed in the browser: an application that only evaluates rules does not need it. For now anybody who reaches the engine may open its process start `RuleEditor/editRule.ivp`; a permission comes later. In production rule owners use it in the Portal, as on [Edit rules in the Portal].
 
 ---
 
@@ -23,7 +18,7 @@ For HTTPS, terminate TLS at a reverse proxy in front of the DMN engine. Trust se
 
 The versions are files of the application, in the file area of the Axon Ivy Engine: under its data directory, `Data.Directory` of `ivy.yaml`, a folder `rule-engine` with a folder per model. Back them up with the other data of the engine. In a cluster, the data directory has to be on shared storage, as for every file of an application.
 
-The DMN engine keeps nothing: it needs no volume, a new container loses nothing, several containers share nothing, and several applications can use the same one.
+The DMN engine keeps nothing: a restart of the engine loses no rule, and the nodes of a cluster share nothing but the versions in the data directory.
 
 ---
 
@@ -40,24 +35,23 @@ Most installations keep `true`: the project brings the first version, the rule o
 
 ## Size it
 
-The DMN engine compiles the model with every evaluation. A small table takes some 15 milliseconds, a table of 1,000 rules about a quarter of a second, on one core. Give the container the cores your processes need at their busiest, or run several containers behind a load balancer: they share nothing.
+The DMN engine compiles the model with every evaluation, on a thread of the Axon Ivy Engine. A small table takes some 15 milliseconds, a table of 1,000 rules about a quarter of a second, on one core. Give the engine the cores your processes need at their busiest, decisions included, or add nodes to the cluster: the DMN engine of each node shares nothing with the others.
 
 ---
 
 ## Watch it
 
-- Monitor the health check `http://<dmn engine>/q/health/ready`. It answers `UP` when the engine is ready.
-- `RuleEngine.TimeoutSeconds`, 10 by default, is how long a Business Rule Task waits. A timeout points to the network, an overloaded DMN engine or a very large model.
-- `RuleEngine.LogRequests` set to `true` logs every request to the DMN engine and its answer, for a while, when you look for a problem.
+- The DMN engine is part of the Axon Ivy Engine: watch the engine as you watch it for your other processes. There is no health check of its own.
+- `RuleEngine.TimeoutSeconds`, 10 by default, is how long a Business Rule Task waits. A timeout points to an overloaded engine or a very large model.
 
 ---
 
 ## Checklist
 
 - Every Business Rule Task has an Error Boundary Event, or the project has an Error Start Event for `rule:engine`, as on [Handle errors].
-- The DMN engine is reachable from the engine only, not from the browsers of the users or the internet.
+- The `.iar` of `rule-engine` was built by Maven, so it holds the jars of the DMN engine.
+- `rule-engine-editor` is deployed only where rules are changed in the browser.
 - The data directory of the engine, with the versions in `rule-engine`, is backed up.
-- The health check is monitored.
 
 ---
 

@@ -46,15 +46,15 @@ async function holds(d) {
   await d.tab('process');
 }
 
-/** If it does not work: the DMN engine is down. */
+/** If it does not work: the DMN engine answers too late. */
 async function fails(d) {
   await d.panel('runtime');
-  await d.runtime('stopped');
-  await d.note('stopped', { target: 'runtime:state' });
+  await d.runtime('slow');
+  await d.note('slow', { target: 'runtime:state' });
   await d.panel(null);
   await d.run({
     on: {
-      'rule:failed': ({ call }) => d.note('unreachable', { quote: errorText(call) }),
+      'rule:failed': ({ call }) => d.note('timedOut', { quote: errorText(call) }),
       ['enter:' + BOUNDARY]: () => d.note('caught', { target: 'el:' + BOUNDARY }),
       ['enter:' + NOT_PRICED]: () => d.note('notPriced', { target: 'el:' + NOT_PRICED })
     }

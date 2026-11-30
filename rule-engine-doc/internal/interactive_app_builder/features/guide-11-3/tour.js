@@ -56,15 +56,15 @@ async function rollBack(d) {
   await d.run({ on: { 'rule:mapped': ({ call }) => d.note('backAgain', { target: 'el:' + RULE_TASK, quote: discountText(call) }) } });
 }
 
-/** What happens when the decision runtime is down? */
-async function down(d) {
+/** What happens when the DMN engine answers too late? */
+async function slow(d) {
   await d.panel('runtime');
-  await d.runtime('stopped');
-  await d.note('stopped', { target: 'runtime:state' });
+  await d.runtime('slow');
+  await d.note('slow', { target: 'runtime:state' });
   await d.panel(null);
   await d.run({
     on: {
-      'rule:failed': ({ call }) => d.note('unreachable', { quote: errorText(call) }),
+      'rule:failed': ({ call }) => d.note('timedOut', { quote: errorText(call) }),
       ['enter:' + BOUNDARY]: () => d.note('boundary', { target: 'el:' + BOUNDARY }),
       ['enter:' + NOT_PRICED]: () => d.note('notPriced', { target: 'el:' + NOT_PRICED })
     }
@@ -78,6 +78,6 @@ export const tour = {
     // I changed the .dmn file, but the old result comes back. Why?
     { id: 'oldResult', play: lastWord },
     { id: 'rollBack', play: rollBack },
-    { id: 'down', play: down }
+    { id: 'slow', play: slow }
   ]
 };

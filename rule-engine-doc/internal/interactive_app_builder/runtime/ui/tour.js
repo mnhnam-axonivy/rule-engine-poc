@@ -38,7 +38,8 @@
  *                                                  (the same in the rule owner's dialog).
  *                                                  The spotlight goes to the characters that
  *                                                  change, then they are typed one by one
- *   d.runtime(state)                               'running' | 'slow' | 'stopped': the container
+ *   d.runtime(state)                               'running' | 'slow': whether the DMN engine
+ *                                                  answers within RuleEngine.TimeoutSeconds
  *   d.activate(model, version) / d.rollback(model) what a rule owner does on the runtime
  *   d.owner(model) / d.ownerActivate()             open the rule owner's dialog on the active
  *                                                  version; activate what was changed in it
@@ -55,13 +56,13 @@
  *   'field:f4.decision'            a field of the open inscription view
  *   'field:f2.code@purchaseAmount' the line of a code field that contains the text
  *   'field:f4.inputs@in.amount'    in any other field: exactly that text
- *   'vars' / 'vars@Url'            variables.yaml, or one of its lines
+ *   'vars' / 'vars@AutoDeploy'     variables.yaml, or one of its lines
  *   'dmn:discount'                 the open editor of a .dmn file
  *   'dmn:discount@rule1'           a rule of its table; '@r1.o1' a cell, '@side' the readout
  *                                  next to the table, '@inputs' the inputs of the model
  *   'runtime:call'                 the Decision runtime panel: the last call; ':matched' the
  *                                  rule that decided, ':versions' the versions, ':v2' one of
- *                                  them, ':state' the container switch, ':rollback', ':owner'
+ *                                  them, ':state' the switch of the DMN engine, ':rollback', ':owner'
  *   'owner' / 'owner@r1.o1'        the rule owner's dialog, or a cell of it
  *   'portal@check'                 a part of the Portal tab (see runtime/ui/portal.js), a rule
  *                                  of its table ('portal@rule2') or a cell ('portal@r2.i1')

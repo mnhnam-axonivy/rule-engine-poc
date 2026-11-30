@@ -13,9 +13,9 @@
  *                          it; the store decides whether the version goes live
  *   - the version        → the active version answers: its decision says which inputs are sent.
  *                          No version: rule:engine:dmn with MODEL_NOT_FOUND or NO_ACTIVE_VERSION
- *   - the call           → runtime not reachable, a timeout and an error answer of the runtime
- *                          throw the BPMN errors rule:engine:unreachable, rule:engine:timeout
- *                          and rule:engine:dmn
+ *   - the call           → the DMN engine runs in the Axon Ivy Engine: an answer after the timeout and
+ *                          an error answer throw the BPMN errors rule:engine:timeout and
+ *                          rule:engine:dmn
  *   - results            → each result is written to the field with its name
  *   - "New DMN"          → generates the model from "Input fields" and "Output fields" when it
  *                          does not exist yet, then evaluates it; the fields are used for nothing else
@@ -32,7 +32,7 @@ import { parseYaml, readVariable } from './yaml.js';
 import { startElement, nextOf, ruleConfig, configList, docOf, elementById, boundaryFor } from './process.js';
 import { decisionOf, requiredInputs } from './dmn.js';
 import { generateDmn, modelNameFor, readableByName, generatedFrom } from './dmn-generator.js';
-import { RuntimeError, RUNTIME_URL } from './decision-runtime.js';
+import { RuntimeError } from './decision-runtime.js';
 import { parseFieldSelection, findField, readPath, toJson, fromJson, MappingError } from './mapping.js';
 
 const BPM_ERROR = 'ch.ivyteam.ivy.bpm.error.BpmError';
@@ -40,7 +40,6 @@ const lines = value => (Array.isArray(value) ? value.join('\n') : value == null 
 
 /** The BPMN errors of the Business Rule Task (rule-engine: RuleErrors). */
 export const RULE_ERRORS = {
-  UNREACHABLE: 'rule:engine:unreachable',
   TIMEOUT: 'rule:engine:timeout',
   DMN: 'rule:engine:dmn',
   MAPPING: 'rule:engine:mapping'
@@ -49,7 +48,6 @@ export const RULE_ERRORS = {
 /** Entry of the decision dropdown that generates a new .dmn file (rule-engine: Conf.CREATE_NEW). */
 export const CREATE_NEW = '#create';
 export const VARIABLES = {
-  URL: 'RuleEngine.Url',
   TIMEOUT: 'RuleEngine.TimeoutSeconds',
   AUTO_DEPLOY: 'RuleEngine.AutoDeploy'
 };
@@ -60,7 +58,6 @@ export function readSettings(variables) {
   const read = path => readVariable(variables || {}, path).trim();
   const seconds = parseFloat(read(VARIABLES.TIMEOUT));
   return {
-    url: read(VARIABLES.URL),
     timeout: seconds > 0 ? seconds : DEFAULT_TIMEOUT,
     autoDeploy: read(VARIABLES.AUTO_DEPLOY).toLowerCase() !== 'false'
   };
@@ -469,11 +466,11 @@ export class ProcessRunner {
     // (ModelDeployer); then the file of the active version says which inputs are needed, also a version from the Portal
     let registered = null;
     if (settings.autoDeploy && dmn && this.#isNew(runtime, model, dmn)) {
-      const down = this.#unreachable(settings, runtime);
-      if (down) {
+      // the DMN engine checks the file first, within the same timeout
+      if (runtime.state === 'slow') {
         await tell('request', {});
         await tell('thinking', { failing: true });
-        await fail(down.errorCode, down.message, { category: 'REST_CLIENT' });
+        await fail(RULE_ERRORS.TIMEOUT, this.#timedOut(settings));
       }
       registered = this.#register(run, element, call, runtime, model, dmn);
     }
@@ -484,7 +481,7 @@ export class ProcessRunner {
         : { code: 'MODEL_NOT_FOUND', message: "There is no model '" + model + "'." };
       await fail(RULE_ERRORS.DMN, missing.message, { runtimeCode: missing.code });
     }
-    call.url = settings.url + '/jitdmn/dmnresult';
+    call.method = 'evaluate(dmn, input)';
     const names = requiredInputs(active.dmn, decision);
     if (names === null) {
       await fail(RULE_ERRORS.MAPPING, 'Version ' + active.version + " of model '" + model + "' has no decision '" + decision +
@@ -508,10 +505,9 @@ export class ProcessRunner {
     if (registered) await tell('registered', registered);
 
     // 4 — the round trip to the DMN engine, with the file of the active version and the inputs
-    const down = this.#unreachable(settings, runtime);
-    if (down) {
+    if (runtime.state === 'slow') {
       await tell('thinking', { failing: true });
-      await fail(down.errorCode, down.message, { category: 'REST_CLIENT' });
+      await fail(RULE_ERRORS.TIMEOUT, this.#timedOut(settings));
     }
     await tell('thinking', {});
     let response;
@@ -519,9 +515,8 @@ export class ProcessRunner {
       response = runtime.evaluate(model, decision, input);
     } catch (e) {
       if (!(e instanceof RuntimeError)) throw e;
-      await fail(RULE_ERRORS.DMN, e.message, { runtimeCode: e.code, category: 'REST_CLIENT' });
+      await fail(RULE_ERRORS.DMN, e.message, { runtimeCode: e.code });
     }
-    this.#log(run, 'info', element, 'REST service ruleEngine (ruleEngine) call to POST ' + call.url + ' successful executed in 1 [s]. Response status was 200 OK', { category: 'REST_CLIENT' });
     // one decision asked, or a model of one decision: the rule that decided explains the result
     const decided = decision || (response.dmn.decisions.length === 1 ? response.dmn.decisions[0].name : null);
     const hits = decided ? response.matched[decided] || [] : [];
@@ -562,21 +557,9 @@ export class ProcessRunner {
     await tell('end', {});
   }
 
-  /** Why the runtime cannot answer, or null: a wrong URL, a stopped container, or one that is too slow. */
-  #unreachable(settings, runtime) {
-    if (!settings.url) {
-      return { errorCode: RULE_ERRORS.MAPPING, message: 'The URL of the DMN engine is not configured. Set the variable ' + VARIABLES.URL + '.' };
-    }
-    if (settings.url.replace(/\/+$/, '') !== (runtime.url || RUNTIME_URL) || runtime.state === 'stopped') {
-      return {
-        errorCode: RULE_ERRORS.UNREACHABLE,
-        message: 'The DMN engine is not reachable at ' + settings.url + '. Check the variable ' + VARIABLES.URL + ' and that its container is running.'
-      };
-    }
-    if (runtime.state === 'slow') {
-      return { errorCode: RULE_ERRORS.TIMEOUT, message: 'The DMN engine at ' + settings.url + ' did not answer in time: Read timed out after ' + settings.timeout + ' seconds' };
-    }
-    return null;
+  /** The message of a call that took longer than RuleEngine.TimeoutSeconds (rule-engine: RuleEngineClient). */
+  #timedOut(settings) {
+    return 'The DMN engine did not answer within ' + Math.round(settings.timeout * 1000) + ' ms.';
   }
 
   /** ModelDeployer.ensureRegistered: the file is stored, unless exactly this content already was. */

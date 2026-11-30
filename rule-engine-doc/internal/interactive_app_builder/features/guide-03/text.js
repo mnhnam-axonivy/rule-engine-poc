@@ -8,7 +8,7 @@ export const strings = {
   en: {
     'lang': 'en',
     'tour.intro.title': 'Your first decision',
-    'tour.intro.text': 'Watch the demo process decide the discount of its first invoice: what goes to the DMN engine, which rule decides and how the result gets into the process data. Then what is stored afterwards, and what happens when the DMN engine does not answer.',
+    'tour.intro.text': 'Watch the demo process decide the discount of its first invoice: what goes to the DMN engine, which rule decides and how the result gets into the process data. Then what is stored afterwards, and what happens when the DMN engine answers too late.',
     'tour.intro.duration': 'about 3 min',
     'tour.chapter.run': 'Step 3: Run your first decision',
     'tour.chapter.holds': 'Step 4: Look at the versions and the DMN engine',
@@ -42,14 +42,14 @@ export const strings = {
     'tour.stored.title': 'In the files of the application',
     'tour.stored.text': 'The version lies in the files of the application, on the Axon Ivy Engine. The DMN engine keeps nothing: every evaluation brings the file.',
 
-    'tour.stopped.title': 'The DMN engine is down',
-    'tour.stopped.text': 'The container is stopped, as if `docker run` had not run.',
-    'tour.unreachable.title': 'rule:engine:unreachable',
-    'tour.unreachable.text': 'The element cannot reach the DMN engine and throws `rule:engine:unreachable`: the first line of the table on this page.',
+    'tour.slow.title': 'The DMN engine answers too late',
+    'tour.slow.text': 'The DMN engine runs in the Axon Ivy Engine: there is nothing to start and no connection to lose. What is left is time. This switch makes it answer too late, as a very large model on a busy engine might.',
+    'tour.timedOut.title': 'rule:engine:timeout',
+    'tour.timedOut.text': 'The element waits as long as `RuleEngine.TimeoutSeconds` says, then gives up and throws `rule:engine:timeout`: a line of the table on this page.',
     'tour.caught.title': 'Caught',
     'tour.caught.text': 'The demo process catches every error of the rule engine with an Error Boundary Event, and returns the error to the page.',
     'tour.notPriced.title': 'Not priced',
-    'tour.notPriced.text': 'The process ends at "not priced", and the page shows the error in red. Start the container, and the next Apply decides the discount again. How a process reacts to errors is the page Handle errors.',
+    'tour.notPriced.text': 'The process ends at "not priced", and the page shows the error in red. The next Apply that gets its answer in time decides the discount again. How a process reacts to errors is the page Handle errors.',
 
     'about.rules': ABOUT_RULES
   }

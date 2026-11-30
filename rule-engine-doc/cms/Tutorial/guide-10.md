@@ -96,7 +96,7 @@ EvaluateResponse response = RuleEngine.evaluate("invoice-discount", 2, "discount
     Map.of("customerTier", "Silver", "orderAmount", 9200));
 ```
 
-The connector sends the file of version 2 with the inputs. The API of the DMN engine, with every request and answer, is described at `http://localhost:8090/q/swagger-ui`.
+The connector hands the file of version 2 and the inputs to the DMN engine, inside the Axon Ivy Engine, as for every evaluation.
 
 ---
 

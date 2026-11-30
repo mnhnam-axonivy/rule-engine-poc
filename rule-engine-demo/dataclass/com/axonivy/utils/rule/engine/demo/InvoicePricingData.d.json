@@ -10,7 +10,7 @@
     },
     {
       "name": "errorCode",
-      "comment": "Set if the rules could not decide, e.g. rule:engine:unavailable"
+      "comment": "Set if the rules could not decide, e.g. rule:engine:timeout"
     },
     {
       "name": "errorMessage"

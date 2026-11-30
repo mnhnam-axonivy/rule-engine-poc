@@ -18,8 +18,8 @@ The Java package of the tutorial is `com.axonivy.utils.rule.engine.doc` (was `..
 
 ## The editor dialog check
 
-`editor-smoke` uses the editor dialog of `rule-engine-editor` on a running Axon Ivy Engine, with its DMN engine
-container running too, like a person would. It opens the process start `RuleEditor/editRule.ivp` for a model (default:
+`editor-smoke` uses the editor dialog of `rule-engine-editor` on a running Axon Ivy Engine, whose DMN engine comes
+with `rule-engine`, like a person would. It opens the process start `RuleEditor/editRule.ivp` for a model (default:
 `discount` of `rule-engine-test`), changes a rule in the KIE editor, lets the DMN engine check it, saves it as a draft
 (never live) and checks a model the DMN engine rejects. Then it opens the dialog in an iframe, as the Portal does,
 and closes it: the parent page must hear of it. Every request that leaves the engine is blocked and counts as a

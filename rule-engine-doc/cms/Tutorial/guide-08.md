@@ -1,22 +1,18 @@
 # Handle errors
 
-The DMN engine is another system. It can be down, slow, or it can refuse a call. In each of these cases the Business Rule Task throws a **BPMN error**, and your process decides what happens next.
+The DMN engine runs inside the Axon Ivy Engine: there is no connection that can break. It can still answer too late, or refuse a call. In each of these cases the Business Rule Task throws a **BPMN error**, and your process decides what happens next.
 
-> **Walkthrough:** the button next to the title plays this page in a simulated Designer: the DMN engine is stopped and slowed down, the Error Boundary Event catches the errors, and you see what happens without it.
+> **Walkthrough:** the button next to the title plays this page in a simulated Designer: the DMN engine is slowed down, a model is missing, the Error Boundary Event catches the errors, and you see what happens without it.
 
 ---
 
-## The DMN engine is not reachable
+## The DMN engine answers too late
 
-Stop the container and click **Apply rules** on the page of **Rule Engine Demo: invoice discount**:
+A Business Rule Task waits for the DMN engine as long as the variable `RuleEngine.TimeoutSeconds` says, 10 seconds by default. Then it gives up and throws `rule:engine:timeout`. The variable holds for every Business Rule Task of the application, which is why the element has no field for a timeout. As a variable it can be overridden on an engine without a new build.
 
-```bash
-docker stop axonivy-rule-engine
-```
+The DMN engine compiles the model with every call: a small table takes some 15 milliseconds, a table of 1,000 rules about a quarter of a second. A timeout therefore points to a very large model, or to an Axon Ivy Engine that is overloaded.
 
-The Business Rule Task cannot connect and throws `rule:engine:unreachable`. The same happens when `RuleEngine.Url` points to a wrong host or port.
-
-In the demo the process does not fail. An **Error Boundary Event** on the element catches the error, and the process continues on another path to the end **not priced**. It returns the error, and the page shows it in red. Start the container again with `docker start axonivy-rule-engine`.
+In the demo the process does not fail. An **Error Boundary Event** on the element catches the error, and the process continues on another path to the end **not priced**. It returns the error, and the page of **Rule Engine Demo: invoice discount** shows it in red.
 
 ---
 
@@ -26,8 +22,7 @@ The Error Boundary Event of the demo has the error code `rule:engine`. Error cod
 
 | Error code | Thrown when | Typical reaction |
 | --- | --- | --- |
-| `rule:engine:unreachable` | The DMN engine cannot be reached: container down, wrong URL, network problem. | Retry later, or continue with a default. |
-| `rule:engine:timeout` | The DMN engine did not answer within the timeout. | Retry later, or continue with a default. |
+| `rule:engine:timeout` | The DMN engine did not answer within `RuleEngine.TimeoutSeconds`. | Retry later, or continue with a default. |
 | `rule:engine:dmn` | The call was refused: unknown model or decision, invalid DMN file, failed evaluation. | Fix the model or the data. Retrying does not help. |
 | `rule:engine:mapping` | The element does not fit the decision: no decision selected, an input without a process data field, a result that does not fit its field. | Fix the process. Retrying does not help. |
 
@@ -43,7 +38,7 @@ in.errorMessage = error.getMessage();
 | Attribute of the error | Content |
 | --- | --- |
 | `ruleEngineModel` | The name of the model. |
-| `ruleEngineCode` | For `rule:engine:dmn`: the code, such as `MODEL_NOT_FOUND`, `NO_ACTIVE_VERSION`, `EVALUATION_FAILED`, `INVALID_MODEL` or `UNAUTHORIZED`. |
+| `ruleEngineCode` | For `rule:engine:dmn`: the code, such as `MODEL_NOT_FOUND`, `NO_ACTIVE_VERSION`, `DECISION_NOT_FOUND`, `EVALUATION_FAILED` or `INVALID_MODEL`. |
 | `ruleEngineDetails` | For `rule:engine:dmn`: the findings of the DMN engine as text. |
 
 Without an Error Boundary Event that fits, the error is unhandled: the process stops at the Business Rule Task. An Error Start Event with the same code catches it for the whole project instead.
@@ -64,16 +59,8 @@ The same error code covers everything the DMN engine refuses. A decision that ca
 
 ---
 
-## Timeout
-
-A Business Rule Task waits for the DMN engine as long as the variable `RuleEngine.TimeoutSeconds` says, 10 seconds by default. Then it throws `rule:engine:timeout`. The variable holds for every Business Rule Task of the application, which is why the element has no field for a timeout. As a variable it can be overridden on an engine without a new build.
-
-The DMN engine compiles the model with every call: a small table takes some 15 milliseconds, a table of 1,000 rules about a quarter of a second. A timeout therefore points to the network or to a DMN engine that is overloaded or just starting, or to a very large model.
-
----
-
 ## See also
 
-- [Run it in production]: the checklist for a DMN engine next to a production engine.
+- [Run it in production]: the checklist for the rule engine on a production engine.
 - [Set up and run your first decision]
 - [Use an existing DMN decision]

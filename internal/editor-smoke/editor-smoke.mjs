@@ -1,6 +1,6 @@
 /**
- * Browser check of the DMN editor dialog RuleEditor of the project rule-engine-editor on a running Axon Ivy Engine
- * whose DMN engine container runs too:
+ * Browser check of the DMN editor dialog RuleEditor of the project rule-engine-editor on a running Axon Ivy Engine,
+ * whose DMN engine comes with rule-engine:
  *
  *   npm run smoke -- --url=http://localhost:8080/~Developer-<workspace>/Developer-<workspace>/ [--model=discount]
  *

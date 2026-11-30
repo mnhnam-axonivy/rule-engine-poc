@@ -78,7 +78,7 @@ Every lesson simulates the demo project, `features/shared/project.js`. It import
 passes (`params`, the sample invoice of `features/shared/invoice.js`, which is `InvoiceSamples.standard()`).
 `tryTable` names the table of "Try it", `portalTable` the table a new input of the Portal goes into. Lessons 07 and 11-3 have the tab Portal (`portalProject`, `portal: true`); the key account rule the rule owner
 makes (`shared/portal-rules.js`) and the chapter "Who has the last word" (`shared/portal-chapters.js`) are shared by
-both, and the same version is decided by the real DMN engine in `RuleEngineContainerTest`. Lesson 05 simulates the
+both, and the same version is decided by the real DMN engine in `RuleEngineJitTest`. Lesson 05 simulates the
 callable extended by a second Business Rule Task with New DMN... (`shared/approver.js`, built from the real files).
 `features/shared/invoice.js` and `approver.js` are plain JavaScript, so the unit tests use them as the lessons do. Their
 runs play at the normal speed, without `fast`: the runs are what the answers show. A change to the demo
@@ -87,10 +87,10 @@ process shows up in the walkthroughs with the next build, and the element ids in
 A chapter directs the simulator through the director `d` (see `runtime/ui/tour.js`):
 
 ```js
-async function unreachable(d) {
+async function timeout(d) {
   await d.panel('runtime');                                  // open the panel "DMN engine"
-  await d.note('running', { target: 'runtime:state' });      // text tour.running.* next to the state switch
-  await d.runtime('stopped');                                // docker stop axonivy-rule-engine
+  await d.runtime('slow');                                   // the DMN engine answers after the timeout
+  await d.note('slow', { target: 'runtime:state' });         // text tour.slow.* next to the state switch
   await d.panel(null);
   await d.run({                                              // run the process, stop at these moments
     on: {
@@ -107,7 +107,7 @@ async function unreachable(d) {
 | run the process | `d.run({ fast, start, on })`, hooks `enter:<id>`, `after:<id>`, `rule:<phase>` |
 | open an inscription mask, a tab, a panel | `d.open(id, tab)`, `d.close()`, `d.tab(name)`, `d.panel('log' \| 'runtime' \| 'data' \| null)` |
 | type into a field, a table cell, a formula or `variables.yaml` | `d.edit('f2.code', fn)`, `d.edit('dmn:invoice-discount:discount.r6.o1', '3')`, `d.edit('dmn:<model>:<function>.expr', text)`, `d.edit('vars', fn)` |
-| act on the runtime | `d.runtime('running' \| 'slow' \| 'stopped')`, `d.activate(model, version)`, `d.rollback(model)`, `d.owner(model)`, `d.ownerActivate()` |
+| act on the runtime | `d.runtime('running' \| 'slow')`, `d.activate(model, version)`, `d.rollback(model)`, `d.owner(model)`, `d.ownerActivate()` |
 | light the architecture | `d.tab('arch')`, then `d.arch({ lit: ['connector', 'engine'], flow: ['call>'], label: { call: 'evaluate(dmn, input)' } })`; `d.arch(null)` ends it |
 | use the Portal | `d.tab('portal')`, `d.click('portal@edit:invoice-discount')`, `d.portalInput('customer', 'string')`, `d.click('portal@discount/above1')` (or `/addRule`), `d.edit('portal:discount.r1.i3', '"Bluebird Architects"')`, `d.edit('portal:description', text)`, `d.click('portal@check')`, `d.click('portal@activate')`, `d.click('portal@versions:invoice-discount')`, `d.click('portal@rollback')` |
 
@@ -166,14 +166,14 @@ When the real tab changes, change it here too: `portal/dialog/com/axonivy/portal
 
 ## What is simulated
 
-The simulation has no engine and no container. It implements what a learner can see:
+The simulation has no Axon Ivy Engine and no DMN engine behind it. It implements what a learner can see:
 
 | Part | In `runtime/model/` | Mirrors |
 | --- | --- | --- |
 | Process run | `runner.js`, `process.js`, `ivyscript.js` | The demo process: the start of a callable sub process with its parameters, scripts, the Business Rule Task, the Error Boundary Event. A subset of IvyScript, with loops over a list and BigDecimal arithmetic for the Scripts of the demo; like IvyScript it gives a field it reads a default value. |
 | Business Rule Task | `runner.js`, `mapping.js` | `RuleTaskExecutor` of the connector: a new or changed file stored first, the inputs of the active version (also one from the Portal), mapping by name, field lists, result and version mapping, the BPMN errors `rule:engine:*`. |
-| Versions and DMN engine | `decision-runtime.js` | `VersionStore` of the connector: versions, status, source, the source of truth rule, rollback. `Evaluator` and the JIT runner: the file of the active version is evaluated with each call, nothing is kept. It can be running, slow or stopped. |
-| DMN | `dmn.js`, `feel.js`, `decision-runtime.js` | Decision tables with the conditions the tutorial uses: `-`, literals, comparisons, ranges of numbers and dates, lists, `not()`; hit policies FIRST, UNIQUE (two matches are an error), ANY, PRIORITY, COLLECT with or without an aggregation, RULE ORDER. Literal expressions in a subset of FEEL: arithmetic rounded as with decimals, `if`, `for`, contexts, paths over lists, filters and functions such as `sum`, `min`, `round half up`, `decimal`, `list contains`, `date`. Business knowledge models as functions, called once per element of a list. The inputs are checked against their types, allowed values and `null` included, as the DMN engine does with `rule.engine.type-check`. For the demo model the simulation answers exactly what the real runtime answers (`test/runner.test.mjs`, `RuleEngineContainerTest`); the features the demo does not use are tested on a model with functions and every hit policy, `test/fixtures/invoice-pricing.dmn`. |
+| Versions and DMN engine | `decision-runtime.js` | `VersionStore` of the connector: versions, status, source, the source of truth rule, rollback. `Evaluator` and `JitDmnEngine`: the file of the active version is evaluated with each call, nothing is kept. It answers in time or, switched to slow, after `RuleEngine.TimeoutSeconds`. |
+| DMN | `dmn.js`, `feel.js`, `decision-runtime.js` | Decision tables with the conditions the tutorial uses: `-`, literals, comparisons, ranges of numbers and dates, lists, `not()`; hit policies FIRST, UNIQUE (two matches are an error), ANY, PRIORITY, COLLECT with or without an aggregation, RULE ORDER. Literal expressions in a subset of FEEL: arithmetic rounded as with decimals, `if`, `for`, contexts, paths over lists, filters and functions such as `sum`, `min`, `round half up`, `decimal`, `list contains`, `date`. Business knowledge models as functions, called once per element of a list. The inputs are checked against their types, allowed values and `null` included, as the DMN engine does with `rule.engine.type-check`. For the demo model the simulation answers exactly what the real runtime answers (`test/runner.test.mjs`, `RuleEngineJitTest`); the features the demo does not use are tested on a model with functions and every hit policy, `test/fixtures/invoice-pricing.dmn`. |
 | New DMN... | `dmn-generator.js` | `DmnGenerator` of `rule-engine`: one input per field, one table, a placeholder rule. |
 
 Not simulated: effective dates, boxed expressions other than tables and literal expressions, and FEEL

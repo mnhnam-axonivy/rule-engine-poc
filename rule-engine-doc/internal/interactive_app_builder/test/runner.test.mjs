@@ -1,7 +1,7 @@
 /**
  * The demo process, the callable InvoicePricing, run by the simulation without any UI: the Business Rule Task has
  * to behave like the connector's RuleTaskExecutor, and the model has to decide what the real runtime decides
- * (the numbers are those of RuleEngineContainerTest).
+ * (the numbers are those of RuleEngineJitTest).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,7 +20,7 @@ const text = name => readFileSync(demo(name), 'utf8');
 const json = name => JSON.parse(text(name));
 const DATA = 'dataclass/com/axonivy/utils/rule/engine/demo/';
 const CLASSES = ['Invoice', 'InvoiceLine'];
-const VARIABLES = 'Variables:\n  RuleEngine:\n    Url: http://localhost:8090\n    TimeoutSeconds: "10"\n    AutoDeploy: "true"\n';
+const VARIABLES = 'Variables:\n  RuleEngine:\n    TimeoutSeconds: "10"\n    AutoDeploy: "true"\n';
 
 const SUM = 'f2';
 const RULE_TASK = 'f4';
@@ -57,7 +57,7 @@ function setup({ approver = false } = {}) {
 const callOf = result => result.ruleCalls[0];
 const messages = result => result.logs.map(entry => entry.message);
 const silver = dmn => decisionOf(dmn, DECISION).table.rules[5];
-/** percent, reason and total, as RuleEngineContainerTest compares them */
+/** percent, reason and total, as RuleEngineJitTest compares them */
 const decided = result => [result.data.invoice.discountPercent, result.data.invoice.discountReason, result.data.invoice.total].join(' ');
 
 test('runner: the callable sums the lines, the table decides the discount, the process applies it', async () => {
@@ -69,7 +69,7 @@ test('runner: the callable sums the lines, the table decides the discount, the p
   const call = callOf(result);
   assert.deepEqual(call.mappings.map(m => [m.name, m.expression]), [['customerTier', 'in.invoice.customerTier'], ['orderAmount', 'in.invoice.orderAmount']]);
   assert.deepEqual(call.input, { customerTier: 'Silver', orderAmount: 9200 }, 'the order amount the Script summed');
-  assert.equal(call.url, 'http://localhost:8090/jitdmn/dmnresult');
+  assert.equal(call.method, 'evaluate(dmn, input)', 'a Java call in the engine, no URL');
   assert.equal(call.decision, DECISION);
   assert.equal(call.version, 1);
   assert.deepEqual([call.rule.index, call.rule.outputs], [5, ['2', '"Silver customer"']], 'the rule that decided');
@@ -127,23 +127,20 @@ test('runner: a version from the Portal is the source of truth, the file of the 
   assert.ok(messages(result).some(message => /is not active \(DRAFT\)/.test(message)));
 });
 
-test('runner: runtime stopped, wrong URL and timeout throw BPMN errors the boundary event catches', async () => {
+test('runner: a DMN engine that answers too late throws rule:engine:timeout, the boundary event catches it', async () => {
   const env = setup();
-  env.runtime.state = 'stopped';
-  const stopped = await env.run();
-  assert.deepEqual([stopped.status, callOf(stopped).errorCode], ['completed', RULE_ERRORS.UNREACHABLE]);
-  assert.deepEqual(stopped.visited.slice(-2), ['f8', 'f10'], 'caught, on to "not priced"');
-  assert.equal(stopped.data.errorCode, RULE_ERRORS.UNREACHABLE, 'the boundary event stores the error for the page');
-
-  env.runtime.state = 'running';
-  env.variables = VARIABLES.replace('8090', '8091');
-  assert.equal(callOf(await env.run()).errorCode, RULE_ERRORS.UNREACHABLE);
-
   env.variables = VARIABLES.replace('"10"', '"2"');
   env.runtime.state = 'slow';
   const slow = await env.run();
-  assert.equal(callOf(slow).errorCode, RULE_ERRORS.TIMEOUT);
-  assert.match(callOf(slow).error, /2 seconds/);
+  assert.deepEqual([slow.status, callOf(slow).errorCode], ['completed', RULE_ERRORS.TIMEOUT]);
+  assert.equal(callOf(slow).error, 'The DMN engine did not answer within 2000 ms.', 'the message of RuleEngineClient');
+  assert.deepEqual(slow.visited.slice(-2), ['f8', 'f10'], 'caught, on to "not priced"');
+  assert.equal(slow.data.errorCode, RULE_ERRORS.TIMEOUT, 'the boundary event stores the error for the page');
+  assert.equal(env.runtime.versions(MODEL).length, 0, 'the check of the file timed out too: nothing stored');
+
+  env.runtime.state = 'running';
+  assert.equal(callOf(await env.run()).errorCode, undefined, 'in time again: it decides');
+  assert.deepEqual(Object.keys(RULE_ERRORS).sort(), ['DMN', 'MAPPING', 'TIMEOUT'], 'the BPMN errors of RuleErrors, no unreachable');
 });
 
 test('runner: an empty field is sent as null; what does not fit is rule:engine:mapping', async () => {

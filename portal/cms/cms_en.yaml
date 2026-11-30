@@ -784,10 +784,8 @@ ch.ivy.addon.portalkit.ui.jsf:
         Activated: "Version {1} of {0} is active."
         EditorNotFound: "The DMN editor was not found. Deploy the project rule-engine-editor in this application."
         MoreFindings: "… and {0} more findings."
-        NotConfigured: "The DMN engine is not configured. Set the variable RuleEngine.Url."
         PendingRetired: "Version {1} of {0} is retired. Version {2} stays active."
         RolledBack: "{0} is rolled back to version {1}."
-        Unreachable: "The DMN engine at {0} does not answer. Rules can be neither checked nor saved."
       NoActiveVersion: "None active"
       NoRules: "No rules found. A rule is a .dmn file of a project, or a stored model."
       NotStored: "Not stored yet"
@@ -797,7 +795,6 @@ ch.ivy.addon.portalkit.ui.jsf:
       RollBack: "Roll back"
       RollBackHint: "Activate the version that was active before the current one"
       Rule: "Rule"
-      RuntimeConnected: "DMN engine: {0}"
       ShowVersions: "Show versions"
       Source:
         API: "API"

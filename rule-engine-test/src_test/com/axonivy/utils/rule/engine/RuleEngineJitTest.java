@@ -5,18 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
 
 import com.axonivy.utils.rule.engine.RuleEngineConfig.Var;
 import com.axonivy.utils.rule.engine.api.Message;
@@ -41,37 +36,21 @@ import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
 import ch.ivyteam.ivy.environment.AppFixture;
 
 /**
- * End to end against the real DMN engine in a container, the Apache KIE JIT runner: Ivy process, Business Rule Task,
- * the versions in the file area of the application and REST. The discount of the demo invoice is decided by
- * dmn/invoice-discount.dmn of rule-engine-demo. Run with <code>mvn verify -Pcontainer.test</code>.
+ * End to end with the real DMN engine, the Kogito JIT executor: Ivy process, Business Rule Task and the versions in the
+ * file area of the application. The discount of the demo invoice is decided by dmn/invoice-discount.dmn of
+ * rule-engine-demo.
  */
 @IvyProcessTest
-class RuleEngineContainerTest {
+class RuleEngineJitTest {
 
   private static final String DEMO = DiscountTable.MODEL;
   /** The discount of the rule "Silver customer" in dmn/invoice-discount.dmn, however the editor formatted it. */
   private static final Pattern SILVER =
       Pattern.compile("(?<=<outputEntry id=\"_discount_rule_6_out_1\">\\s{0,40}<text>)2(?=</text>)");
 
-  @SuppressWarnings("resource")
-  static GenericContainer<?> engine = new GenericContainer<>(
-      System.getProperty("rule.engine.image", "apache/incubator-kie-kogito-jit-runner:10.2.0"))
-      .withExposedPorts(8080)
-      .waitingFor(Wait.forHttp("/q/health/ready").forStatusCode(200).withStartupTimeout(Duration.ofMinutes(3)));
-
-  @BeforeAll
-  public static void startEngine() {
-    engine.start();
-  }
-
-  @AfterAll
-  public static void stopEngine() {
-    engine.stop();
-  }
-
   @BeforeEach
   public void setup(AppFixture fixture) {
-    fixture.var(Var.URL, "http://" + engine.getHost() + ":" + engine.getMappedPort(8080));
+    RuleEngine.engine(null);
     fixture.var(Var.AUTO_DEPLOY, "true");
     TestStore.clear();
     ProjectDmnFiles.refresh();
@@ -225,11 +204,6 @@ class RuleEngineContainerTest {
           assertThat(ex.code()).isEqualTo(RuleEngineApiException.INVALID_MODEL);
           assertThat(ex.getMessage()).contains("Cannot find the declaration of element 'definitions'");
         });
-  }
-
-  @Test
-  void dmnEngineIsReady() {
-    assertThat(RuleEngine.client().isReady()).isTrue();
   }
 
   /** @return percent, reason and total of the sample invoice with this tier and this many laptops */

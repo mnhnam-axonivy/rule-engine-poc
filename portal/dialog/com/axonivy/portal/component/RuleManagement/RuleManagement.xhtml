@@ -30,15 +30,6 @@
       <div class="rule-management-header flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
         <div class="rule-management-intro">
           <p class="m-0">#{ivy.cms.co(cmsPath.concat('Description'))}</p>
-          <h:panelGroup styleClass="rule-runtime-state ok" rendered="#{ruleManagementBean.reachable}">
-            <h:outputText value="#{ivy.cms.co(cmsPath.concat('RuntimeConnected'), [ruleManagementBean.runtimeUrl])}" />
-          </h:panelGroup>
-          <h:panelGroup styleClass="rule-runtime-state bad" rendered="#{!ruleManagementBean.reachable and ruleManagementBean.notConfigured}">
-            <h:outputText value="#{ivy.cms.co(cmsPath.concat('Messages/NotConfigured'))}" />
-          </h:panelGroup>
-          <h:panelGroup styleClass="rule-runtime-state bad" rendered="#{!ruleManagementBean.reachable and !ruleManagementBean.notConfigured}">
-            <h:outputText value="#{ivy.cms.co(cmsPath.concat('Messages/Unreachable'), [ruleManagementBean.runtimeUrl])}" />
-          </h:panelGroup>
         </div>
         <p:commandButton id="refresh-rules" icon="ti ti-refresh" styleClass="ui-button-flat font-medium"
           value="#{ivy.cms.co(cmsPath.concat('Refresh'))}" ariaLabel="#{ivy.cms.co(cmsPath.concat('Refresh'))}"
@@ -89,7 +80,7 @@
         </p:column>
         <p:column headerText="#{ivy.cms.co('/ch.ivy.addon.portalkit.ui.jsf/common/action')}" styleClass="rule-actions-column text-center">
           <p:commandButton id="edit-rule" icon="ti ti-pencil" title="#{ivy.cms.co(cmsPath.concat('Edit'))}"
-            ariaLabel="#{ivy.cms.co(cmsPath.concat('Edit'))}" disabled="#{!ruleManagementBean.reachable}"
+            ariaLabel="#{ivy.cms.co(cmsPath.concat('Edit'))}"
             styleClass="rounded-button portal-icon-btn portal-icon-btn--sm portal-icon-btn--plain"
             action="#{ruleManagementBean.edit(model)}" process="@this"
             update=":#{cc.clientId}:rule-management :#{cc.clientId}:rule-management-messages" />

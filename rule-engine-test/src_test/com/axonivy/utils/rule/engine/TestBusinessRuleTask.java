@@ -42,7 +42,6 @@ class TestBusinessRuleTask {
   public void setup(AppFixture fixture) {
     MockDmnEngine.reset();
     TestStore.clear();
-    fixture.var(Var.URL, MockDmnEngine.url());
     fixture.var(Var.AUTO_DEPLOY, "true");
     fixture.var(Var.TIMEOUT_SECONDS, "10");
   }
@@ -288,18 +287,6 @@ class TestBusinessRuleTask {
     assertThat(result.getErrorCode()).isEqualTo(RuleErrors.DMN);
     assertThat(result.getErrorMessage()).contains("mock-discount");
     assertThat(MockDmnEngine.calls()).as("nothing to evaluate").isEmpty();
-  }
-
-  @Test
-  void dmnEngineNotReachable_raisesBpmnError(BpmClient client, AppFixture fixture) {
-    TestStore.store("mock-discount", "discount:number", "amount:number");
-    fixture.var(Var.URL, "http://localhost:9");
-    fixture.var(Var.CONNECT_TIMEOUT_SECONDS, "2");
-
-    TestData result = run(client, "mockDiscount", sampleData());
-
-    assertThat(result.getErrorCode()).isEqualTo(RuleErrors.UNREACHABLE);
-    assertThat(result.getErrorMessage()).contains("http://localhost:9").contains(Var.URL);
   }
 
   @Test

@@ -46,7 +46,7 @@ public final class RuleEngineBridge {
     }
   }
 
-  /** runtimeUrl (of the DMN engine), reachable and editorLink (the start of the DMN editor dialog) */
+  /** editorLink: the start of the DMN editor dialog */
   public static RuleEngineAnswer info() {
     return call(INFO, null);
   }

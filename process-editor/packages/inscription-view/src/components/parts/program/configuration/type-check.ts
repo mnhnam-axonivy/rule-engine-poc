@@ -30,37 +30,40 @@ export type TypeMismatch = { field: string; found: string; required: string };
 export const simpleTypeName = (type?: string) => (type ?? '').split('<')[0]?.split('.').pop() ?? '';
 
 const kindOf = (type?: string) => {
-  const name = simpleTypeName(type);
-  return Object.entries(KINDS).find(([, names]) => (names as readonly string[]).includes(name))?.[0];
+  const typeName = simpleTypeName(type);
+  return Object.entries(KINDS).find(([, typeNames]) => (typeNames as readonly string[]).includes(typeName))?.[0];
 };
 
-const isNameStart = (c: string) => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c === '_' || c === '$';
+const isNameStart = (character: string) =>
+  (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') || character === '_' || character === '$';
+
+const isDigit = (character: string) => character >= '0' && character <= '9';
 
 const isName = (name: string) => {
   const [first, ...others] = [...name];
-  return first !== undefined && isNameStart(first) && others.every(c => isNameStart(c) || (c >= '0' && c <= '9'));
+  return first !== undefined && isNameStart(first) && others.every(character => isNameStart(character) || isDigit(character));
 };
 
 /** @returns the type of a field path of the process data, e.g. of in.invoice.total; undefined for a calculation */
-export const fieldType = (expression: string, info: VariableInfo) => {
-  const [variable, ...fields] = expression.trim().split('.');
-  if (variable !== 'in' || fields.length === 0 || !fields.every(isName)) {
+export const fieldType = (expression: string, processData: VariableInfo) => {
+  const [variable, ...fieldNames] = expression.trim().split('.');
+  if (variable !== 'in' || fieldNames.length === 0 || !fieldNames.every(isName)) {
     return undefined;
   }
-  let type = info.variables.find(v => v.attribute === variable)?.type;
-  for (const name of fields) {
-    type = type === undefined ? undefined : info.types[type]?.find(field => field.attribute === name)?.type;
+  let type = processData.variables.find(candidate => candidate.attribute === variable)?.type;
+  for (const fieldName of fieldNames) {
+    type = type === undefined ? undefined : processData.types[type]?.find(field => field.attribute === fieldName)?.type;
   }
   return type;
 };
 
 /** Process data of another kind than the row requires, e.g. a String for a Number. Calculations and other kinds are not judged. */
-export const typeMismatch = (expression: string, requiredType: string, info: VariableInfo): TypeMismatch | undefined => {
-  const required = kindOf(requiredType);
-  const found = required ? fieldType(expression, info) : undefined;
-  const kind = kindOf(found);
-  if (!kind || kind === required) {
+export const typeMismatch = (expression: string, requiredType: string, processData: VariableInfo): TypeMismatch | undefined => {
+  const requiredKind = kindOf(requiredType);
+  const foundType = requiredKind ? fieldType(expression, processData) : undefined;
+  const foundKind = kindOf(foundType);
+  if (!foundKind || foundKind === requiredKind) {
     return undefined;
   }
-  return { field: expression.trim(), found: simpleTypeName(found), required: simpleTypeName(requiredType) };
+  return { field: expression.trim(), found: simpleTypeName(foundType), required: simpleTypeName(requiredType) };
 };

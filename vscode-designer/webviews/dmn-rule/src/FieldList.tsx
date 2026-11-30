@@ -20,20 +20,20 @@ export type FieldRow = { key: number; field: RuleField | null };
 
 const MAX_RESULTS = 50;
 
-const label = (field: RuleField) => `${field.dataClass}.${field.name}`;
+const fieldLabel = (field: RuleField) => `${field.dataClass}.${field.name}`;
 
 // built once per field: the search runs for every field on every keystroke
 const searchTexts = new WeakMap<RuleField, string>();
 const searchText = (field: RuleField) => {
   let text = searchTexts.get(field);
   if (text === undefined) {
-    text = `${label(field)} ${field.type} ${field.namespace} ${field.project}`.toLowerCase();
+    text = `${fieldLabel(field)} ${field.type} ${field.namespace} ${field.project}`.toLowerCase();
     searchTexts.set(field, text);
   }
   return text;
 };
 
-const matches = (field: RuleField, query: string) => {
+const matchesQuery = (field: RuleField, query: string) => {
   const text = searchText(field);
   // two blanks in a row give an empty word, which is in every text
   return query
@@ -44,15 +44,18 @@ const matches = (field: RuleField, query: string) => {
 
 type FieldSearchProps = {
   fields: RuleField[];
-  taken: Set<string>;
+  takenFieldIds: Set<string>;
   value: RuleField | null;
   onChange: (field: RuleField | null) => void;
   autoFocus: boolean;
 };
 
-const FieldSearch = ({ fields, taken, value, onChange, autoFocus }: FieldSearchProps) => {
+const FieldSearch = ({ fields, takenFieldIds, value, onChange, autoFocus }: FieldSearchProps) => {
   const { t } = useTranslation();
-  const items = useMemo(() => fields.filter(field => field.id === value?.id || !taken.has(field.id)), [fields, taken, value]);
+  const items = useMemo(
+    () => fields.filter(field => field.id === value?.id || !takenFieldIds.has(field.id)),
+    [fields, takenFieldIds, value]
+  );
   return (
     <ComboboxRoot<RuleField>
       items={items}
@@ -62,9 +65,9 @@ const FieldSearch = ({ fields, taken, value, onChange, autoFocus }: FieldSearchP
           onChange(field);
         }
       }}
-      itemToStringLabel={label}
+      itemToStringLabel={fieldLabel}
       isItemEqualToValue={(item, other) => item.id === other.id}
-      filter={matches}
+      filter={matchesQuery}
       limit={MAX_RESULTS}
       autoHighlight
     >
@@ -98,15 +101,15 @@ type FieldListProps = {
   fields: RuleField[];
   rows: FieldRow[];
   onChange: (rows: FieldRow[]) => void;
-  focusKey?: number;
+  focusedRowKey?: number;
   onAdd: () => void;
-  taken: Set<string>;
+  takenFieldIds: Set<string>;
 };
 
-export const FieldList = ({ title, help, fields, rows, onChange, focusKey, onAdd, taken }: FieldListProps) => {
+export const FieldList = ({ title, help, fields, rows, onChange, focusedRowKey, onAdd, takenFieldIds }: FieldListProps) => {
   const { t } = useTranslation();
-  const update = (key: number, field: RuleField | null) => onChange(rows.map(row => (row.key === key ? { key, field } : row)));
-  const remove = (key: number) => onChange(rows.filter(row => row.key !== key));
+  const replaceField = (key: number, field: RuleField | null) => onChange(rows.map(row => (row.key === key ? { key, field } : row)));
+  const removeRow = (key: number) => onChange(rows.filter(row => row.key !== key));
   return (
     <Flex direction='column' gap={2}>
       <Flex direction='column' gap={1}>
@@ -117,12 +120,12 @@ export const FieldList = ({ title, help, fields, rows, onChange, focusKey, onAdd
         <Flex key={row.key} alignItems='center' gap={1}>
           <FieldSearch
             fields={fields}
-            taken={taken}
+            takenFieldIds={takenFieldIds}
             value={row.field}
-            onChange={field => update(row.key, field)}
-            autoFocus={row.key === focusKey}
+            onChange={field => replaceField(row.key, field)}
+            autoFocus={row.key === focusedRowKey}
           />
-          <Button icon={IvyIcons.Trash} aria-label={t('remove')} title={t('remove')} onClick={() => remove(row.key)} />
+          <Button icon={IvyIcons.Trash} aria-label={t('remove')} title={t('remove')} onClick={() => removeRow(row.key)} />
         </Flex>
       ))}
       <Flex>

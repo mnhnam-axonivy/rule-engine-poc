@@ -10,7 +10,6 @@ export type DataClass = {
   simpleName: string;
   namespace: string;
   project: string;
-  projectDir: string;
   fields: DataClassField[];
 };
 
@@ -42,9 +41,9 @@ const typeParts = (declared: string) => {
   const parts: TypePart[] = [];
   for (const character of declared) {
     const isName = isTypeNameCharacter(character);
-    const last = parts.at(-1);
-    if (last?.isName === isName) {
-      last.text += character;
+    const previousPart = parts.at(-1);
+    if (previousPart?.isName === isName) {
+      previousPart.text += character;
     } else {
       parts.push({ text: character, isName });
     }
@@ -57,19 +56,19 @@ const displayType = (type: string) =>
     .map(part => (part.isName ? simpleNameOf(part.text) : part.text))
     .join('');
 
-const listFiles = async (dir: string, extension: string, reportProblem?: ReportProblem) => {
+const listFiles = async (directory: string, extension: string, reportProblem?: ReportProblem) => {
   try {
-    const files = await fs.promises.readdir(dir, { recursive: true });
-    return files.filter(file => file.endsWith(extension)).map(file => path.join(dir, file));
+    const files = await fs.promises.readdir(directory, { recursive: true });
+    return files.filter(file => file.endsWith(extension)).map(file => path.join(directory, file));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      reportProblem?.(`Cannot list the files of ${dir}: ${error}`);
+      reportProblem?.(`Cannot list the files of ${directory}: ${error}`);
     }
     return [];
   }
 };
 
-export const parseDataClass = (json: string, projectDir: string): DataClass | undefined => {
+export const parseDataClass = (json: string, projectDirectory: string): DataClass | undefined => {
   const content = JSON.parse(json) as { simpleName?: string; namespace?: string; fields?: Array<{ name?: string; type?: string }> };
   if (!content.simpleName) {
     return undefined;
@@ -79,15 +78,14 @@ export const parseDataClass = (json: string, projectDir: string): DataClass | un
     qualifiedName: namespace ? `${namespace}.${content.simpleName}` : content.simpleName,
     simpleName: content.simpleName,
     namespace,
-    project: path.basename(projectDir),
-    projectDir,
+    project: path.basename(projectDirectory),
     fields: (content.fields ?? []).flatMap(field => (field.name ? [{ name: field.name, type: field.type?.trim() || DEFAULT_TYPE }] : []))
   };
 };
 
-const readDataClass = async (file: string, projectDir: string, reportProblem?: ReportProblem) => {
+const readDataClass = async (file: string, projectDirectory: string, reportProblem?: ReportProblem) => {
   try {
-    const dataClass = parseDataClass(await fs.promises.readFile(file, 'utf-8'), projectDir);
+    const dataClass = parseDataClass(await fs.promises.readFile(file, 'utf-8'), projectDirectory);
     return dataClass ? [dataClass] : [];
   } catch (error) {
     reportProblem?.(`Cannot read the data class ${file}: ${error}`);
@@ -95,13 +93,14 @@ const readDataClass = async (file: string, projectDir: string, reportProblem?: R
   }
 };
 
-export const readDataClasses = async (projectDirs: string[], reportProblem?: ReportProblem) => {
-  const perProject = await Promise.all(
-    projectDirs.map(async projectDir => {
-      const files = await listFiles(path.join(projectDir, DATACLASS_FOLDER), DATACLASS_EXTENSION, reportProblem);
-      return (await Promise.all(files.map(file => readDataClass(file, projectDir, reportProblem)))).flat();
-    })
-  );
+const readProjectDataClasses = async (projectDirectory: string, reportProblem?: ReportProblem) => {
+  const files = await listFiles(path.join(projectDirectory, DATACLASS_FOLDER), DATACLASS_EXTENSION, reportProblem);
+  const dataClasses = await Promise.all(files.map(file => readDataClass(file, projectDirectory, reportProblem)));
+  return dataClasses.flat();
+};
+
+export const readDataClasses = async (projectDirectories: string[], reportProblem?: ReportProblem) => {
+  const perProject = await Promise.all(projectDirectories.map(directory => readProjectDataClasses(directory, reportProblem)));
   return perProject.flat();
 };
 

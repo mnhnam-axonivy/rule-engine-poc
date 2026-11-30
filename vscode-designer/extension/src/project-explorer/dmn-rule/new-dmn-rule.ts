@@ -1,10 +1,7 @@
 import path from 'path';
 import type { ExtensionContext } from 'vscode';
 import { l10n, RelativePattern, Uri, workspace } from 'vscode';
-import { extensionLogOutputChannel } from '../../base/extension-output-channel';
 import { logErrorMessage } from '../../base/logging-util';
-import type { ProjectBean } from '../../engine/api/generated/client';
-import { IvyEngineManager } from '../../engine/engine-manager';
 import { type AddCommandSelectionContext } from '../ivy-project-explorer';
 import {
   type InputStep,
@@ -16,6 +13,7 @@ import {
 } from '../utils/multi-step-input';
 import { DMN_EXTENSION, DMN_FOLDER, dmnRuleName, dmnRuleTemplate, isValidDmnRuleName } from './dmn-rule-file';
 import { openDmnRulePanel } from './dmn-rule-panel';
+import { projectDirectoriesWithRequired } from './project-directories';
 
 interface NewDmnRuleState extends MSStateBase {
   project?: ProjectSelection;
@@ -23,83 +21,46 @@ interface NewDmnRuleState extends MSStateBase {
   projectFromSelection?: ProjectSelection;
 }
 
+type ProjectDirectories = (projectPath: string) => Promise<string[]>;
+type NameValidator = (typedName: string) => Promise<string | undefined>;
+
 const projectSelection = (projectPath: string): ProjectSelection => ({
   label: path.basename(projectPath),
   description: projectPath,
   path: projectPath
 });
 
-const dmnRuleUri = (projectPath: string, name: string) => Uri.joinPath(Uri.file(projectPath), DMN_FOLDER, `${name}${DMN_EXTENSION}`);
-
-const sameDirectory = (a: string, b: string) => {
-  const normalize = (dir: string) => (process.platform === 'win32' ? path.resolve(dir).toLowerCase() : path.resolve(dir));
-  return normalize(a) === normalize(b);
+/** Asks the engine once per project: the name is validated on every keystroke. */
+const cachedProjectDirectories = (): ProjectDirectories => {
+  const directoriesByProject = new Map<string, Promise<string[]>>();
+  return projectPath => {
+    const directories = directoriesByProject.get(projectPath) ?? projectDirectoriesWithRequired(projectPath);
+    directoriesByProject.set(projectPath, directories);
+    return directories;
+  };
 };
 
-const requiredProjects = (project: ProjectBean, projects: ProjectBean[]) => {
-  const byId = new Map(projects.map(candidate => [candidate.id.id, candidate]));
-  const required: ProjectBean[] = [];
-  const seen = new Set([project.id.id]);
-  const toVisit = [project];
-  let current = toVisit.shift();
-  while (current) {
-    for (const dependency of current.dependencies) {
-      const dependsOn = byId.get(dependency.id);
-      if (dependsOn && !seen.has(dependsOn.id.id)) {
-        seen.add(dependsOn.id.id);
-        required.push(dependsOn);
-        toVisit.push(dependsOn);
-      }
-    }
-    current = toVisit.shift();
-  }
-  return required;
-};
-
-const projectWithRequired = async (projectPath: string) => {
-  try {
-    const projects = (await IvyEngineManager.instance.projects(true)) ?? [];
-    const project = projects.find(candidate => sameDirectory(candidate.projectDirectory, projectPath));
-    const required = project ? requiredProjects(project, projects) : [];
-    // a packed project has no data class files to read
-    const unpacked = required.filter(candidate => !candidate.id.isIar && candidate.projectDirectory);
-    return [projectPath, ...unpacked.map(candidate => candidate.projectDirectory)];
-  } catch (error) {
-    extensionLogOutputChannel.warn(
-      `The projects that ${projectPath} requires are unknown, only its own data classes are offered: ${error}`
-    );
-    return [projectPath];
-  }
-};
-
-const existingRule = async (projectDirs: string[], name: string) => {
-  for (const dir of projectDirs) {
-    const pattern = new RelativePattern(Uri.file(dir), `**/${name}${DMN_EXTENSION}`);
-    const [found] = await workspace.findFiles(pattern, '**/{target,node_modules}/**', 1);
-    if (found) {
-      return found;
+const findExistingRule = async (projectDirectories: string[], name: string) => {
+  for (const directory of projectDirectories) {
+    const pattern = new RelativePattern(Uri.file(directory), `**/${name}${DMN_EXTENSION}`);
+    const [existing] = await workspace.findFiles(pattern, '**/{target,node_modules}/**', 1);
+    if (existing) {
+      return existing;
     }
   }
   return undefined;
 };
 
-export const addNewDmnRule = async (context: ExtensionContext, selectionContext: AddCommandSelectionContext) => {
-  const required = new Map<string, Promise<string[]>>();
-  const projectDirsOf = (projectPath: string) => {
-    const known = required.get(projectPath) ?? projectWithRequired(projectPath);
-    required.set(projectPath, known);
-    return known;
-  };
-
-  const validateName = async (typed: string) => {
-    const name = dmnRuleName(typed);
+const nameValidator =
+  (state: NewDmnRuleState, projectDirectories: ProjectDirectories): NameValidator =>
+  async typedName => {
+    const name = dmnRuleName(typedName);
     if (!isValidDmnRuleName(name)) {
       return l10n.t(
         'Only letters, digits, "-", "_" and "." are allowed -- Must start with a letter or digit -- No spaces -- Cannot be empty'
       );
     }
-    const project = newDmnRuleData.project;
-    const existing = project ? await existingRule(await projectDirsOf(project.path), name) : undefined;
+    const existing = state.project ? await findExistingRule(await projectDirectories(state.project.path), name) : undefined;
     if (existing) {
       return l10n.t(
         'A DMN rule with this name already exists: {0}. Choose another name, the Business Rule Task sees only one of them.',
@@ -109,7 +70,9 @@ export const addNewDmnRule = async (context: ExtensionContext, selectionContext:
     return undefined;
   };
 
-  const stepProject: InputStep<NewDmnRuleState> = async (input: MultiStepInput<NewDmnRuleState>, state: NewDmnRuleState) => {
+const projectStep =
+  (selectionContext: AddCommandSelectionContext): InputStep<NewDmnRuleState> =>
+  async (input, state) => {
     if (state.projectFromSelection && state.project === undefined) {
       state.project = state.projectFromSelection;
       state.projectFromSelection = undefined;
@@ -126,7 +89,9 @@ export const addNewDmnRule = async (context: ExtensionContext, selectionContext:
     });
   };
 
-  const stepName: InputStep<NewDmnRuleState> = async (input: MultiStepInput<NewDmnRuleState>, state: NewDmnRuleState) => {
+const nameStep =
+  (validateName: NameValidator): InputStep<NewDmnRuleState> =>
+  async (input, state) => {
     state.name = await input.showTextInput({
       title: state.dialogTitle,
       titleSuffix: l10n.t('Choose name'),
@@ -137,43 +102,57 @@ export const addNewDmnRule = async (context: ExtensionContext, selectionContext:
       totalSteps: state.totalSteps,
       value: state.name,
       validationFunction: validateName,
-      onBack: (typedValue: string) => {
-        state.name = typedValue;
+      onBack: (typedName: string) => {
+        state.name = typedName;
       }
     });
   };
 
-  const steps: InputStep<NewDmnRuleState>[] = [stepProject, stepName];
+/** @returns the chosen project and name, undefined if the user cancelled */
+const askForDmnRule = async (selectionContext: AddCommandSelectionContext, projectDirectories: ProjectDirectories) => {
   const selectedProjectPath = selectionContext.projectPathSelection;
-  const newDmnRuleData: NewDmnRuleState = {
+  const state: NewDmnRuleState = {
     dialogTitle: l10n.t('Add New DMN Rule'),
     currentStep: 1,
-    totalSteps: steps.length,
+    totalSteps: 0,
     projectFromSelection: selectedProjectPath ? projectSelection(selectedProjectPath) : undefined
   };
-
+  const steps = [projectStep(selectionContext), nameStep(nameValidator(state, projectDirectories))];
+  state.totalSteps = steps.length;
   try {
-    await new MultiStepInput<NewDmnRuleState>().stepThrough(steps, newDmnRuleData);
-  } catch (err) {
-    if (err instanceof MultiStepCancelledError) {
-      if (err.message.trim()) {
-        logErrorMessage(err.message);
+    await new MultiStepInput<NewDmnRuleState>().stepThrough(steps, state);
+  } catch (error) {
+    if (error instanceof MultiStepCancelledError) {
+      if (error.message.trim()) {
+        logErrorMessage(error.message);
       }
-      return;
+      return undefined;
     }
-    throw err;
+    throw error;
   }
-
-  if (newDmnRuleData.project === undefined || newDmnRuleData.name === undefined) {
+  if (state.project === undefined || state.name === undefined) {
     throw new MultiStepInvalidStateError(
       'DMN rule creation failed due to corrupted input state. name or project selection is undefined. Current input state: ' +
-        JSON.stringify(newDmnRuleData)
+        JSON.stringify(state)
     );
   }
-  const projectPath = newDmnRuleData.project.path;
-  const name = dmnRuleName(newDmnRuleData.name);
-  const uri = dmnRuleUri(projectPath, name);
-  await workspace.fs.createDirectory(Uri.joinPath(Uri.file(projectPath), DMN_FOLDER));
-  await workspace.fs.writeFile(uri, new TextEncoder().encode(dmnRuleTemplate(name)));
-  openDmnRulePanel(context, { model: name, uri, projectDirs: await projectDirsOf(projectPath) });
+  return { projectPath: state.project.path, name: dmnRuleName(state.name) };
+};
+
+const createDmnRuleFile = async (projectPath: string, name: string) => {
+  const dmnFolder = Uri.joinPath(Uri.file(projectPath), DMN_FOLDER);
+  const dmnFile = Uri.joinPath(dmnFolder, `${name}${DMN_EXTENSION}`);
+  await workspace.fs.createDirectory(dmnFolder);
+  await workspace.fs.writeFile(dmnFile, new TextEncoder().encode(dmnRuleTemplate(name)));
+  return dmnFile;
+};
+
+export const addNewDmnRule = async (context: ExtensionContext, selectionContext: AddCommandSelectionContext) => {
+  const projectDirectories = cachedProjectDirectories();
+  const rule = await askForDmnRule(selectionContext, projectDirectories);
+  if (!rule) {
+    return;
+  }
+  const uri = await createDmnRuleFile(rule.projectPath, rule.name);
+  openDmnRulePanel(context, { model: rule.name, uri, projectDirectories: await projectDirectories(rule.projectPath) });
 };

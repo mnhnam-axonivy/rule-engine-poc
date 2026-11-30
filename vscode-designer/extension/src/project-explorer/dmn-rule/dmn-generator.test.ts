@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
-import { decisionName, type DmnField, generateDmn, toFeelName } from './dmn-generator';
+import { decisionName, type DmnField, generateDmn } from './dmn-generator';
 import type { DmnType } from './dmn-type';
+import { toFeelName } from './feel-name';
 
 const field = (name: string, type: DmnType = 'number'): DmnField => ({ name, type });
 

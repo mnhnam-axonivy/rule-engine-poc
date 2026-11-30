@@ -40,8 +40,8 @@
     "@axonivy/form-editor-protocol": "next-14.0.2",
     "@axonivy/jsonrpc": "next-14.0.2",
     "@axonivy/persistence-editor-protocol": "next-14.0.2",
-    "@axonivy/process-editor-inscription-protocol": "next-14.0.2",
-    "@axonivy/process-editor-protocol": "next-14.0.2",
+    "@axonivy/process-editor-inscription-protocol": "workspace:~",
+    "@axonivy/process-editor-protocol": "workspace:~",
     "@axonivy/restclient-editor-protocol": "next-14.0.2",
     "@axonivy/role-editor-protocol": "next-14.0.2",
     "@axonivy/user-editor-protocol": "next-14.0.2",
@@ -498,6 +498,11 @@
       {
         "command": "ivyProjects.addNewCaseMap",
         "title": "%command.newCaseMap%",
+        "category": "%category.axonIvy%"
+      },
+      {
+        "command": "ivyProjects.addNewDmnRule",
+        "title": "%command.newDmnRule%",
         "category": "%category.axonIvy%"
       },
       {
@@ -1321,6 +1326,11 @@
           "command": "ivyProjects.addNewCaseMap",
           "when": "ivy:hasIvyProjects",
           "group": "3@1"
+        },
+        {
+          "command": "ivyProjects.addNewDmnRule",
+          "when": "ivy:hasIvyProjects",
+          "group": "3@2"
         }
       ],
       "explorer.ivy.new.process": [

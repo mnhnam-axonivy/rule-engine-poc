@@ -318,7 +318,8 @@
     },
     "program": {
       "configuration": {
-        "title": "Konfiguration"
+        "title": "Konfiguration",
+        "typeMismatch": "Typ passt nicht: {{field}} ist {{found}}, nicht {{required}}."
       },
       "error": {
         "seconds": "Sekunden",

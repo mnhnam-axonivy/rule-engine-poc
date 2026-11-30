@@ -9,6 +9,7 @@ import type {
 import { IVY_SCRIPT_TYPES } from '@axonivy/process-editor-inscription-protocol';
 import { Field, Label, Message } from '@axonivy/ui-components';
 import { IvyIcons } from '@axonivy/ui-icons';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditorContext } from '../../../../context/useEditorContext';
 import { useMeta } from '../../../../context/useMeta';
@@ -20,6 +21,8 @@ import { ScriptInput } from '../../../widgets/code-editor/ScriptInput';
 import { MultiSelectWidget } from '../../../widgets/multi-select/MultiSelectWidget';
 import { PathCollapsible } from '../../common/path/PathCollapsible';
 import './Configuration.css';
+import { isMappingField, shownGroups } from './field-mapping';
+import { FieldMapping } from './FieldMapping';
 import { useConfigurationData } from './useConfigurationData';
 
 export function useConfigurationPart(): PartProps {
@@ -42,6 +45,7 @@ const ConfigurationPart = () => {
   const { config } = useConfigurationData();
   const { context } = useEditorContext();
   const editorItems = useMeta('meta/program/editor', { context, type: config.javaClass }, []).data;
+  const groups = useMemo(() => shownGroups(editorItems, config.userConfig), [editorItems, config.userConfig]);
 
   return (
     <>
@@ -50,16 +54,22 @@ const ConfigurationPart = () => {
           <Message message='No configuration needed' variant='info' />
         </PathCollapsible>
       ) : (
-        editorItems.map((group, index) => (
-          <PathCollapsible label={group.name} defaultOpen={index === 0} path={'userConfig'} key={group.name}>
-            {group.widgets.map((widget, wIndex) => (
-              // eslint-disable-next-line @eslint-react/no-array-index-key
-              <Field className='configuration-widget' key={wIndex}>
-                <Widget widget={widget} />
-              </Field>
-            ))}
-          </PathCollapsible>
-        ))
+        groups.map((group, index) => {
+          const mapped = group.widgets.filter(isMappingField);
+          return (
+            <PathCollapsible label={group.name} defaultOpen={index === 0 || group.mapping} path={'userConfig'} key={group.name}>
+              {group.widgets
+                .filter(widget => !isMappingField(widget))
+                .map((widget, wIndex) => (
+                  // eslint-disable-next-line @eslint-react/no-array-index-key
+                  <Field className='configuration-widget' key={wIndex}>
+                    <Widget widget={widget} />
+                  </Field>
+                ))}
+              {mapped.length > 0 && <FieldMapping widgets={mapped} />}
+            </PathCollapsible>
+          );
+        })
       )}
     </>
   );

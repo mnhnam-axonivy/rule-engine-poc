@@ -2,6 +2,8 @@ packages:
   - webviews/*
   - playwright
   - extension
+  # the process editor of this repo, instead of its builds on npm
+  - ../process-editor/packages/*
 minimumReleaseAgeExclude:
   - '@axonivy/*'
 overrides:

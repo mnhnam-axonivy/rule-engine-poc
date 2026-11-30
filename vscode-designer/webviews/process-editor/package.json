@@ -16,10 +16,10 @@
     "url": "https://github.com/axonivy/process-editor"
   },
   "dependencies": {
-    "@axonivy/process-editor": "next-14.0.2",
-    "@axonivy/process-editor-inscription": "next-14.0.2",
-    "@axonivy/process-editor-inscription-view": "next-14.0.2",
-    "@axonivy/process-editor-protocol": "next-14.0.2",
+    "@axonivy/process-editor": "workspace:~",
+    "@axonivy/process-editor-inscription": "workspace:~",
+    "@axonivy/process-editor-inscription-view": "workspace:~",
+    "@axonivy/process-editor-protocol": "workspace:~",
     "@axonivy/vscode-webview-common": "workspace:~",
     "@eclipse-glsp/client": "2.7.0",
     "@eclipse-glsp/vscode-integration": "2.7.0",

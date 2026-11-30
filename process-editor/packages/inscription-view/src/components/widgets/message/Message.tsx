@@ -20,10 +20,12 @@ export const toMessageData = (openUrl: (url: string) => void, validation?: Valid
     const message: MessageData = {
       message: validation.message,
       variant: validation.severity.toLocaleLowerCase() as Lowercase<Severity>,
-      reference: {
-        tooltip: validation.code,
-        openUrl: () => openUrl(validation.url)
-      }
+      reference: validation.url
+        ? {
+            tooltip: validation.code,
+            openUrl: () => openUrl(validation.url)
+          }
+        : undefined
     };
     return message;
   }

@@ -25,7 +25,9 @@
     "react": "^19.0",
     "react-aria": "^3.38"
   },
+  "//": "@axonivy/ts-config: only for how this repo builds the process editor; leave it out of a PR to axonivy/process-editor",
   "devDependencies": {
+    "@axonivy/ts-config": "next-14.0.2",
     "@axonivy/ui-components": "next-14.0.2",
     "@axonivy/ui-icons": "next-14.0.2",
     "@types/react": "^19.3.0",

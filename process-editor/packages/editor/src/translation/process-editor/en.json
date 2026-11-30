@@ -318,7 +318,8 @@
     },
     "program": {
       "configuration": {
-        "title": "Configuration"
+        "title": "Configuration",
+        "typeMismatch": "Type mismatch: {{field}} is {{found}}, not {{required}}."
       },
       "error": {
         "seconds": "Seconds",

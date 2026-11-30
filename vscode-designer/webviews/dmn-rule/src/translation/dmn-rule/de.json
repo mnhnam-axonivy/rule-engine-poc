@@ -1,0 +1,16 @@
+{
+  "addMore": "Weitere hinzufügen",
+  "create": "Entscheidungstabelle erstellen",
+  "inputs": "Eingaben",
+  "inputsHelp": "Die Felder, die die Entscheidung liest. Jedes wird zu einer Eingabe mit dem Namen des Felds.",
+  "intro": "Wählen Sie Felder Ihrer Datenklassen: Jedes wird zu einer Eingabe oder Ausgabe der Entscheidungstabelle. Wählbar sind Felder der Typen String, Number und Boolean; ein Feld eines anderen Typs ist mit „(nicht unterstützter Typ)“ markiert. Ordnen Sie sie danach im Business Rule Task den Prozessdaten zu.",
+  "noDataClasses": "In diesem Projekt und in den Projekten, die es benötigt, wurde keine Datenklasse gefunden. Überspringen Sie diesen Schritt und legen Sie die Eingaben und Ausgaben im DMN-Editor fest.",
+  "noFieldFound": "Kein Feld gefunden",
+  "outputs": "Ausgaben",
+  "outputsHelp": "Die Felder, die die Entscheidung füllt. Jedes wird zu einer Ausgabe mit dem Namen des Felds.",
+  "remove": "Entfernen",
+  "searchPlaceholder": "Feld einer Datenklasse suchen, z. B. Customer segment",
+  "skip": "Überspringen, leere Tabelle behalten",
+  "title": "Eingaben und Ausgaben von {{model}}",
+  "unsupportedType": "(nicht unterstützter Typ)"
+}

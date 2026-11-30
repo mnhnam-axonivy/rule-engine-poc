@@ -11,17 +11,23 @@ const INPUT = { customerTier: 'Silver', orderAmount: 9200 };
 
 const lines = values => Object.keys(values).map(name => name + ' = ' + JSON.stringify(values[name])).join('\n');
 
-/** 1 — two sides and one connection. */
+/** A structure the DMN engine hands back, by its first field, e.g. { discountPercent: 2, … }. */
+const shortly = result => {
+  const names = Object.keys(result);
+  return '{ ' + names[0] + ': ' + JSON.stringify(result[names[0]]) + (names.length > 1 ? ', …' : '') + ' }';
+};
+
+/** 1 — one engine, the DMN engine inside it, and the call between them. */
 async function parts(d) {
   await d.tab('arch');
   d.arch({ lit: ['ivy'] });
   await d.note('ivy', { target: 'arch:ivy' });
-  d.arch({ lit: ['container'] });
-  await d.note('container', { target: 'arch:container' });
-  d.arch({ lit: ['connector', 'engine'], flow: ['http>', 'http<'] });
-  await d.note('http', { target: 'arch:http' });
-  d.arch({ lit: ['ivy', 'container', 'http'] });
-  await d.note('why', { target: 'arch:container' });
+  d.arch({ lit: ['kie'] });
+  await d.note('decided', { target: 'arch:kie' });
+  d.arch({ lit: ['connector', 'engine'], flow: ['call>', 'call<'] });
+  await d.note('call', { target: 'arch:call' });
+  d.arch({ lit: ['files', 'engine', 'call'] });
+  await d.note('why', { target: 'arch:files' });
   d.arch(null);
 }
 
@@ -41,13 +47,15 @@ async function projects(d) {
   d.arch(null);
 }
 
-/** 3 — what is in the image the container runs. */
-async function image(d) {
+/** 3 — the libraries of the connector, the DMN engine in them, and the time a call may take. */
+async function library(d) {
   await d.tab('arch');
-  d.arch({ lit: ['container'] });
-  await d.note('image', { target: 'arch:container' });
+  d.arch({ lit: ['kie'] });
+  await d.note('jars', { target: 'arch:kie' });
   d.arch({ lit: ['engine'] });
   await d.note('engine', { target: 'arch:engine' });
+  d.arch({ lit: ['connector', 'engine', 'call'] });
+  await d.note('timeout', { target: 'arch:call' });
   d.arch(null);
 }
 
@@ -60,16 +68,16 @@ async function flow(d) {
   d.arch({ lit: ['demo', 'connector'] });
   await d.note('flowConnector', { target: 'arch:connector' });
 
-  d.arch({ lit: ['connector', 'engine'], flow: ['http>'], label: { http: 'POST /jitdmn/validate' } });
-  await d.note('flowRegister', { target: 'arch:http' });
+  d.arch({ lit: ['connector', 'engine'], flow: ['call>'], label: { call: 'validate(dmn)' } });
+  await d.note('flowRegister', { target: 'arch:call' });
   // the simulation stores the file, as the connector does once the DMN engine accepted it
   app.runtime.register(MODEL, app.findDmn(MODEL), { source: 'PROJECT', author: 'rule-engine-demo' });
   app.refreshRuntimeViews();
   d.arch({ lit: ['connector', 'files'] });
   await d.note('flowStored', { target: 'arch:files' });
 
-  d.arch({ lit: ['connector', 'engine'], flow: ['http>'], label: { http: 'POST /jitdmn/dmnresult' } });
-  await d.note('flowEvaluate', { target: 'arch:http', quote: lines(INPUT) });
+  d.arch({ lit: ['connector', 'engine'], flow: ['call>'], label: { call: 'evaluate(dmn, input)' } });
+  await d.note('flowEvaluate', { target: 'arch:call', quote: lines(INPUT) });
   const answer = app.runtime.evaluate(MODEL, DECISION, INPUT);
   const table = answer.dmn.decisions.find(decision => decision.name === DECISION).table;
   const index = answer.matched[DECISION][0];
@@ -80,8 +88,8 @@ async function flow(d) {
   await d.note('flowDecide', { target: 'arch:engine', quote: 'rule ' + (index + 1) + ':  ' + rule.inputs.join('  |  ') + '  →  ' + rule.outputs.join(', ') });
 
   const result = answer.results[DECISION];
-  d.arch({ lit: ['connector', 'engine'], flow: ['http<'], label: { http: '{ "decisionResults": [ { "decisionName": "discount", "result": { "discountPercent": ' + result.discountPercent + ', … } } ] }' } });
-  await d.note('flowResult', { target: 'arch:http' });
+  d.arch({ lit: ['connector', 'engine'], flow: ['call<'], label: { call: DECISION + ': SUCCEEDED ' + shortly(result) } });
+  await d.note('flowResult', { target: 'arch:call' });
   d.arch({ lit: ['connector', 'demo'] });
   await d.note('flowWritten', {
     target: 'arch:demo',
@@ -97,7 +105,7 @@ export const tour = {
   chapters: [
     { id: 'parts', play: parts },
     { id: 'projects', play: projects },
-    { id: 'image', play: image },
+    { id: 'library', play: library },
     { id: 'flow', play: flow }
   ]
 };

@@ -22,12 +22,6 @@ async function unreachable(d) {
   await d.runtime('stopped');
   await d.note('stopped', { target: 'runtime:state' });
   await d.panel(null);
-  // what that means for the parts: the engine is fine, the container is gone
-  await d.tab('arch');
-  d.arch({ lit: ['connector', 'container', 'http'] });
-  await d.note('cut', { target: 'arch:http' });
-  d.arch(null);
-  await d.tab('process');
   await d.run({
     on: {
       'rule:failed': ({ call }) => d.note('thrown', { quote: errorOf(call) }),

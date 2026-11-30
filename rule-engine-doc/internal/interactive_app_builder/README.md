@@ -5,7 +5,8 @@ what DMN is to running it in production. Pages 01 to 08 have a **Walkthrough** b
 questions and answers (page 11) one next to their group "When rules change". A walkthrough opens a simulated Process
 Designer that plays the process of `rule-engine-demo`, explains what happens, and can be edited afterwards. The
 walkthrough of page 01 plays on a decision table only, with "Try it" beside it; the one of page 02 on the tab
-**Architecture**: a live block diagram of the engine with its projects and the container with what is in its image.
+**Architecture**: a live block diagram of the engine with its projects and the DMN engine in the libraries of the
+connector.
 Pages 09 and 10 are for reading. This folder builds those simulations.
 
 Nothing here is part of the Maven build, and the iar of `rule-engine-doc` leaves this folder out. The built
@@ -107,7 +108,7 @@ async function unreachable(d) {
 | open an inscription mask, a tab, a panel | `d.open(id, tab)`, `d.close()`, `d.tab(name)`, `d.panel('log' \| 'runtime' \| 'data' \| null)` |
 | type into a field, a table cell, a formula or `variables.yaml` | `d.edit('f2.code', fn)`, `d.edit('dmn:invoice-discount:discount.r6.o1', '3')`, `d.edit('dmn:<model>:<function>.expr', text)`, `d.edit('vars', fn)` |
 | act on the runtime | `d.runtime('running' \| 'slow' \| 'stopped')`, `d.activate(model, version)`, `d.rollback(model)`, `d.owner(model)`, `d.ownerActivate()` |
-| light the architecture | `d.tab('arch')`, then `d.arch({ lit: ['connector', 'api'], flow: ['http>'], label: { http: 'POST …' } })`; `d.arch(null)` ends it |
+| light the architecture | `d.tab('arch')`, then `d.arch({ lit: ['connector', 'engine'], flow: ['call>'], label: { call: 'evaluate(dmn, input)' } })`; `d.arch(null)` ends it |
 | use the Portal | `d.tab('portal')`, `d.click('portal@edit:invoice-discount')`, `d.portalInput('customer', 'string')`, `d.click('portal@discount/above1')` (or `/addRule`), `d.edit('portal:discount.r1.i3', '"Bluebird Architects"')`, `d.edit('portal:description', text)`, `d.click('portal@check')`, `d.click('portal@activate')`, `d.click('portal@versions:invoice-discount')`, `d.click('portal@rollback')` |
 
 Targets of a note: `el:<id>` an element, `field:<id>.<key>` a field of a mask, `dmn:<model>@<table>/rule6` or
@@ -123,15 +124,19 @@ Every chapter starts from the project as the tutorial ships it, so a learner can
 
 `runtime/ui/architecture.js` draws the parts as blocks and what connects them. Every lesson has the tab.
 
+It shows the architecture of the connector on `main`: the DMN engine of the Kogito JIT executor (Apache KIE,
+`kie-dmn-core` and `kie-dmn-validation`) is a Maven dependency of `rule-engine` and runs inside the Axon Ivy Engine.
+There is no container and no HTTP between them.
+
 | Blocks | Ids |
 | --- | --- |
 | Axon Ivy Engine, its projects (also the editor project) and the files of the application | `ivy`, `portal`, `demo`, `connector`, `files`, `editor` |
-| Docker container and the DMN engine in its image | `container`, `engine` |
+| Beside the projects, inside the engine: the libraries of the connector and the DMN engine in them (`JitDmnEngine`) | `kie`, `engine` |
 | Above the engine | `browser` |
-| Links | `http` (connector and DMN engine, both ways: `http>`, `http<`), `ui` (browser to editor dialog), `callable` (the Portal calls `Portal/RuleManagement` of the connector: `callable>`) |
+| Links | `call` (connector and DMN engine, a Java call both ways: `call>`, `call<`), `ui` (browser to editor dialog), `callable` (the Portal calls `Portal/RuleManagement` of the connector: `callable>`) |
 
-The diagram is live. It reads the simulation: the state of the container, the stored versions, the
-`.dmn` files of the project, `RuleEngine.Url`, and the last call of a Business Rule Task. That is why the tab
+The diagram is live. It reads the simulation: the stored versions, the `.dmn` files of the project,
+`RuleEngine.TimeoutSeconds` and `RuleEngine.AutoDeploy`, and the last call of a Business Rule Task. That is why the tab
 has no bottom panel (log, DMN engine, process data): it is hidden while the tab is open, so a walkthrough
 cannot show `d.panel(...)` there. A walkthrough lights blocks with `d.arch`. While a note points at a block
 (`arch:<id>`), the camera of the diagram (`frame()` in `architecture.js`) scales and moves it so that the block
@@ -145,7 +150,7 @@ right. Selecting another block changes them. The close button, Escape, or a clic
 From 1180 px of width on, the drawer stands beside the diagram, which takes the room that is left; on a
 narrower screen it lies over the right part of the diagram.
 
-When a project or a part of the image is added or renamed, change the blocks here, the walkthrough of page 02
+When a project or a library of the connector is added or renamed, change the blocks here, the walkthrough of page 02
 (`features/guide-02`) and the sections of `cms/Tutorial/guide-02.md` it is named after.
 
 ## The tab Portal

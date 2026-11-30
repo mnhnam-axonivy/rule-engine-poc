@@ -1095,14 +1095,14 @@ div.dmn-expression .input { width: 100%; font: 12.5px/1.5 var(--mono); }
 .arch-stage { min-width: 0; }
 .arch-scroll.framed { overflow: hidden; grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
 .arch-scroll.framed .arch-stage { overflow: hidden; margin: 0 -14px -14px; padding: 0 14px 14px; }
-.arch-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; max-width: 1302px; width: 100%; margin: 0 auto; font-size: 13.5px; }
+.arch-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; max-width: 1128px; width: 100%; margin: 0 auto; font-size: 13.5px; }
 .arch-title strong { color: #fff; }
 .arch-title span { color: var(--faint); font-size: 12px; }
 .arch-diagram {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(260px, 330px) minmax(150px, 200px) minmax(400px, 520px);
-  grid-template-areas: "top . ." "ivy gap container";
+  grid-template-columns: minmax(0, 876px);
+  grid-template-areas: "top" "ivy";
   justify-content: center;
   row-gap: 30px;
   min-width: 0;
@@ -1112,10 +1112,10 @@ div.dmn-expression .input { width: 100%; font: 12.5px/1.5 var(--mono); }
 @media (prefers-reduced-motion: reduce) { .arch-diagram { transition: none; } }
 .arch-diagram.wide {
   row-gap: 0;
-  grid-template-columns: 252px minmax(260px, 330px) minmax(150px, 200px) minmax(400px, 520px);
-  grid-template-areas: "side ivy gap container";
+  grid-template-columns: 252px minmax(0, 876px);
+  grid-template-areas: "side ivy";
 }
-.arch-diagram.narrow { grid-template-columns: minmax(0, 520px); grid-template-areas: "top" "ivy" "container"; row-gap: 30px; }
+.arch-diagram.narrow { grid-template-columns: minmax(0, 520px); grid-template-areas: "top" "ivy"; row-gap: 30px; }
 .arch-links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .arch-wire { fill: none; stroke: #77839a; stroke-width: 1.5; }
 .arch-head { fill: #77839a; stroke: none; }
@@ -1123,26 +1123,23 @@ div.dmn-expression .input { width: 100%; font: 12.5px/1.5 var(--mono); }
 .arch-link.lit .arch-head { fill: var(--guide-accent); }
 .arch-line.flow .arch-wire { stroke: #fff; stroke-width: 2.2; stroke-dasharray: 7 6; animation: arch-flow 0.55s linear infinite; }
 .arch-line.flow .arch-head { fill: #fff; }
-.arch-link.broken .arch-wire { stroke: var(--err); stroke-dasharray: 2 6; animation: none; }
-.arch-link.broken .arch-head { fill: var(--err); }
 @keyframes arch-flow { from { stroke-dashoffset: 13; } to { stroke-dashoffset: 0; } }
 .app.tour-paused .arch-line.flow .arch-wire { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .arch-line.flow .arch-wire { animation: none; } }
 
 .arch-frame { align-self: start; padding: 0 12px 12px; border: 1px solid #3a4a66; border-radius: 10px; background: rgba(45, 102, 254, 0.05); }
 .arch-ivy { grid-area: ivy; }
-.arch-container { grid-area: container; border-color: #35604a; background: rgba(93, 195, 106, 0.045); }
-.arch-container.stopped { border-color: #7a3b3b; background: rgba(241, 76, 76, 0.06); }
-.arch-container.stopped .arch-cells { opacity: 0.45; }
+/* inside the engine: its projects, room for the call, and the libraries of the connector with the DMN engine */
+.arch-ivy-body { display: grid; grid-template-columns: minmax(260px, 330px) minmax(130px, 190px) minmax(260px, 330px); align-items: start; }
+.arch-ivy-body > .arch-stack { grid-column: 1; }
+.arch-kie { grid-column: 3; border-color: #35604a; background: rgba(93, 195, 106, 0.045); }
+.arch-diagram.narrow .arch-ivy-body { grid-template-columns: minmax(0, 1fr); row-gap: 40px; }
+.arch-diagram.narrow .arch-kie { grid-column: 1; }
 .arch-frame-head { display: grid; gap: 2px; width: 100%; padding: 9px 2px 6px; text-align: left; border-radius: 6px; }
 .arch-frame-title { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: #fff; font-size: 14px; font-weight: 700; }
 .arch-frame-title code { color: #b9e3c6; font-size: 12.5px; font-weight: 400; }
 .arch-frame-sub { color: var(--muted); font-size: 12px; line-height: 1.4; }
 .arch-kind { margin: 4px 0 6px; color: var(--faint); font-size: 10.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
-.arch-state { margin-left: auto; padding: 0 8px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 17px; }
-.arch-state.running { background: #1f6f3a; color: #fff; }
-.arch-state.slow { background: #7a5a16; color: #fff; }
-.arch-state.stopped { background: #7a2a2a; color: #fff; }
 
 .arch-stack { display: grid; }
 .arch-cells { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -1175,13 +1172,14 @@ div.dmn-expression .input { width: 100%; font: 12.5px/1.5 var(--mono); }
 .arch-live:empty { display: none; }
 .arch-live.bad { color: var(--err); }
 
-.arch-outside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 0 13px; }
+/* above the engine, the browser stands over the right half of its projects */
+.arch-outside { display: grid; grid-template-columns: minmax(0, 159px) minmax(0, 159px) minmax(0, 1fr); gap: 12px; padding: 0 13px; }
 .arch-outside .arch-block { grid-column: 2; }
 .arch-top { grid-area: top; }
 .arch-bottom { grid-area: bottom; }
 .arch-diagram.wide .arch-outside { grid-area: side; align-self: start; grid-template-columns: minmax(0, 1fr); padding: 0 62px 0 0; }
 .arch-diagram.wide .arch-outside .arch-block { grid-column: 1; }
-.arch-diagram.narrow .arch-outside { padding: 0; }
+.arch-diagram.narrow .arch-outside { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 0; }
 
 .arch-link-label {
   position: absolute;
@@ -1201,7 +1199,6 @@ div.dmn-expression .input { width: 100%; font: 12.5px/1.5 var(--mono); }
 }
 .arch-link-sub { color: var(--faint); font: 10.5px var(--mono); }
 .arch-link-sub:empty { display: none; }
-.arch-link-label.broken .arch-link-sub { color: var(--err); }
 .arch-link-label.quoted { max-width: 230px; padding: 4px 8px; border-color: var(--guide-accent); background: #14213a; color: #fff; font: 11px/1.4 var(--mono); overflow-wrap: anywhere; }
 .arch-link-label.quoted .arch-link-sub { display: none; }
 
@@ -1212,6 +1209,8 @@ div.dmn-expression .input { width: 100%; font: 12.5px/1.5 var(--mono); }
 .arch-block.lit { border-color: var(--guide-accent); box-shadow: 0 0 0 1px var(--guide-accent), 0 0 18px rgba(141, 184, 255, 0.28); }
 .arch-frame.lit { border-color: var(--guide-accent); box-shadow: 0 0 0 1px var(--guide-accent); }
 .arch-diagram.focus .arch-frame.lit .arch-block { opacity: 1; }
+/* the libraries inside the lit engine are lit with it */
+.arch-diagram.focus .arch-frame.lit .arch-frame > .arch-frame-head, .arch-diagram.focus .arch-frame.lit .arch-frame > .arch-kind { opacity: 1; }
 /* the diagram dims what is not meant by itself: the spotlight only draws its ring */
 .tour-spot.plain { box-shadow: none; }
 

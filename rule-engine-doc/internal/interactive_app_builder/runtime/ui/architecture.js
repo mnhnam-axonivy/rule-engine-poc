@@ -3,22 +3,24 @@
  *
  *   Browser
  *     ↓
- *   Axon Ivy Engine                         Docker container (JIT runner of Apache KIE)
+ *   Axon Ivy Engine (one JVM)
  *     Axon Ivy Portal    (Rule Management)
  *     ┆ calls Portal/RuleManagement
  *     rule-engine-demo   (your project)
- *     rule-engine        (connector)  ⇄ HTTP  DMN engine (/jitdmn)
- *     Files of the application
+ *     rule-engine        (connector)  ⇄ Java call   Libraries of the connector (Apache KIE)
+ *     Files of the application                         DMN engine (JitDmnEngine)
  *     rule-engine-editor (DMN editor dialog)
  *
- * The diagram is live: it shows the state of the container, the stored versions, the files of the project and
- * the last call. A walkthrough lights blocks and lets a link flow
+ * The DMN engine of the Kogito JIT executor is a Maven dependency of rule-engine: it runs inside the Axon Ivy
+ * Engine, there is no container and no URL. The diagram is live: it shows the stored versions, the files of the
+ * project, the settings of the connector and the last call. A walkthrough lights blocks and lets a link flow
  * (setFocus); a learner selects a block to read what is in it, in a drawer on the right.
  *
  * Blocks and link labels carry data-arch="<id>", which is what the walkthrough points at
- * ('arch:demo', 'arch:http'):
- *   blocks  ivy, portal, demo, connector, files, editor, container, engine, browser
- *   links   http (connector ⇄ engine), ui (browser → editor),
+ * ('arch:demo', 'arch:call'):
+ *   frames  ivy (the engine), kie (the libraries of the connector, beside its projects)
+ *   blocks  portal, demo, connector, files, editor, engine, browser
+ *   links   call (connector ⇄ engine), ui (browser → editor),
  *           callable (portal → connector, along the side of the projects)
  */
 import { h, clear, brief } from '../util.js';
@@ -27,7 +29,10 @@ import { readSettings } from '../model/runner.js';
 import { parseYaml } from '../model/yaml.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
-const IMAGE = 'apache/incubator-kie-kogito-jit-runner';
+/** The release of Apache KIE that rule-engine depends on: kie-dmn-core and kie-dmn-validation. */
+const KIE = '10.2.0';
+/** The frames: their details show their subtitle, not the sentence of a block. */
+const FRAMES = ['ivy', 'kie'];
 /** From this width of the tab on, the details stand beside the diagram (and leave it 840 px). */
 const DETAILS_BESIDE = 1180;
 /** How far the camera of a walkthrough zooms in and out. */
@@ -46,7 +51,7 @@ const compact = value => (value !== null && typeof value === 'object' && !Array.
  */
 const LINKS = [
   { id: 'callable', from: 'portal', to: 'connector', side: true },
-  { id: 'http', from: 'connector', to: 'engine', both: true },
+  { id: 'call', from: 'connector', to: 'engine', both: true },
   { id: 'ui', from: 'browser', to: 'editor' }
 ];
 
@@ -153,7 +158,6 @@ export class ArchitectureView {
       this.nodes[id] = node;
       return node;
     };
-    this.stateEl = h('span.arch-state');
     this.linksEl = svg('svg', { class: 'arch-links', 'aria-hidden': 'true' });
     this.labels = {};
     const inline = node => {
@@ -168,21 +172,24 @@ export class ArchitectureView {
       return node;
     };
 
+    // the projects, one below the other; beside them the libraries of the connector with the DMN engine
+    this.stackEl = h('div.arch-stack', null,
+      block('portal', 'pointer', '.arch-optional'), calls(),
+      block('demo', 'process'), requires(), block('connector', 'extension'), stores(), block('files', 'database'),
+      block('editor', 'list'));
     this.diagram = h('div.arch-diagram', null,
       this.linksEl,
       frame('ivy',
         h('span.arch-frame-title', null, icon('process', 15), t('arch.ivy.title')),
         t('arch.ivy.sub'), t('arch.ivy.kind'),
-        h('div.arch-stack', null,
-          block('portal', 'pointer', '.arch-optional'), calls(),
-          block('demo', 'process'), requires(), block('connector', 'extension'), stores(), block('files', 'database'),
-          block('editor', 'list'))),
+        h('div.arch-ivy-body', null,
+          this.stackEl,
+          frame('kie',
+            h('span.arch-frame-title', null, icon('code', 15), t('arch.kie.title'), h('code', null, t('arch.kie.name', { version: KIE }))),
+            t('arch.kie.sub', { version: KIE }), t('arch.kie.kind'),
+            h('div.arch-cells', null, block('engine', 'settings'))))),
       h('div.arch-outside.arch-top', null, block('browser', 'pointer', '.arch-small')),
-      frame('container',
-        h('span.arch-frame-title', null, icon('database', 15), t('arch.container.title'), h('code', null, t('arch.container.name')), this.stateEl),
-        t('arch.container.sub', { image: IMAGE }), t('arch.container.kind'),
-        h('div.arch-cells', null, block('engine', 'settings'))),
-      label('http', t('arch.link.http')), label('ui', t('arch.link.ui')));
+      label('call', t('arch.link.call')), label('ui', t('arch.link.ui')));
     // the label of 'callable' was created above, in its row of the stack
 
     // the details of the selected block: a drawer on the right, beside the diagram
@@ -219,7 +226,11 @@ export class ArchitectureView {
    * @returns {{left:number, top:number, right:number, bottom:number, width:number, height:number}|null}
    */
   boxOf(id) {
-    const node = this.nodes[id];
+    return this.boxOfNode(this.nodes[id]);
+  }
+
+  /** Where an element of the diagram lies, as laid out, see boxOf. */
+  boxOfNode(node) {
     if (!node || node.hidden || !node.offsetWidth) return null;
     let left = 0;
     let top = 0;
@@ -335,8 +346,9 @@ export class ArchitectureView {
     // the details take room beside the diagram, or lie over it where there is too little room
     this.mainEl.classList.toggle('details-over', this.host.clientWidth < DETAILS_BESIDE);
     const width = this.scrollEl.clientWidth;
-    // wide: the browser stands beside the page it opens; otherwise above the engine; narrow: one column
-    const mode = width >= 1330 ? 'wide' : width >= 840 ? 'medium' : 'narrow';
+    // wide: the browser stands beside the page it opens; otherwise above the engine; narrow: one column, the
+    // libraries of the connector below its projects
+    const mode = width >= 1160 ? 'wide' : width >= 720 ? 'medium' : 'narrow';
     this.diagram.classList.toggle('wide', mode === 'wide');
     this.diagram.classList.toggle('narrow', mode === 'narrow');
     [['browser', 'editor']].forEach(([outside, partner]) => {
@@ -346,6 +358,16 @@ export class ArchitectureView {
       const p = this.boxOf(partner);
       if (p) holder.style.marginTop = Math.round(p.top + (p.height - this.nodes[outside].offsetHeight) / 2) + 'px';
     });
+    // beside the projects, the DMN engine faces the connector, so that the call between them runs straight
+    const kie = this.nodes.kie;
+    kie.style.marginTop = '';
+    if (mode !== 'narrow') {
+      const connector = this.boxOf('connector');
+      const engine = this.boxOf('engine');
+      if (connector && engine) {
+        kie.style.marginTop = Math.max(0, Math.round(connector.top + connector.height / 2 - (engine.top + engine.height / 2))) + 'px';
+      }
+    }
     // as laid out, whatever the camera does with the diagram
     const base = { width: this.diagram.offsetWidth, height: this.diagram.offsetHeight };
     const rectOf = id => this.boxOf(id) || { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
@@ -354,7 +376,7 @@ export class ArchitectureView {
     this.paths = {};
     LINKS.forEach(link => {
       // The browser above the engine: its link ends at the frame, so that it crosses none of its
-      // texts. In one column the frames are connected, at their left half.
+      // texts. In one column the call runs from the projects down to the libraries, at their left half.
       const edge = (frame, like, side) => {
         const y = side === 'top' ? frame.top : frame.bottom;
         return { left: like.left, right: like.right, width: like.width, top: y, bottom: y, height: 0 };
@@ -363,9 +385,9 @@ export class ArchitectureView {
       let a = rectOf(link.from);
       let b = rectOf(link.to);
       if (mode !== 'wide' && link.id === 'ui') b = edge(rectOf('ivy'), a, 'top');
-      if (mode === 'narrow' && link.id === 'http') {
-        a = half(rectOf('ivy'));
-        b = half(rectOf('container'));
+      if (mode === 'narrow' && link.id === 'call') {
+        a = half(this.boxOfNode(this.stackEl) || a);
+        b = half(rectOf('kie'));
       }
       const group = svg('g', { class: 'arch-link', 'data-link': link.id });
       const line = (points, cls, withHead) => {
@@ -395,7 +417,6 @@ export class ArchitectureView {
       node.style.top = Math.round(center[1]) + 'px';
     });
     this.applyFocus();
-    this.applyState();
     this.applyCamera();
   }
 
@@ -404,8 +425,8 @@ export class ArchitectureView {
   /**
    * Lights blocks and lets links flow; everything else steps back.
    * @param {{ lit?: string[], flow?: string[], label?: Object }|null} focus
-   *   flow: 'http>' (to the runtime), 'http<' (the answer), 'ui>', 'store>'
-   *   label: text for the label of a link while the focus lasts, e.g. { http: 'POST …/evaluate' }
+   *   flow: 'call>' (to the DMN engine), 'call<' (the answer), 'ui>', 'callable>'
+   *   label: text for the label of a link while the focus lasts, e.g. { call: 'evaluate(dmn, input)' }
    */
   setFocus(focus) {
     this.focus = focus && (focus.lit || focus.flow) ? focus : null;
@@ -461,15 +482,13 @@ export class ArchitectureView {
     const runtime = app.runtime;
     const yaml = parseYaml(app.variablesText);
     const settings = readSettings(yaml.errors.length ? {} : yaml.value || {});
-    this.reachable = Boolean(settings.url) && settings.url.replace(/\/+$/, '') === runtime.url && runtime.state !== 'stopped';
 
     this.live.demo.textContent = app.dmnFiles.map(file => file.current.file + (file.generated ? ' ' + t('arch.live.generated') : app.dmnChanged(file) ? ' ' + t('arch.live.changed') : '')).join(', ');
-    this.live.connector.textContent = 'RuleEngine.Url = ' + (settings.url || '?');
+    this.live.connector.textContent = t('arch.live.settings', { timeout: settings.timeout, autoDeploy: String(settings.autoDeploy) });
     const fromPortal = runtime.modelNames()
       .flatMap(name => runtime.versions(name).filter(version => version.source === 'PORTAL').map(version => ({ name, version })))
       .pop();
     this.live.portal.textContent = fromPortal ? t('arch.live.portal', { model: fromPortal.name, version: fromPortal.version.version }) : '';
-    this.live.connector.classList.toggle('bad', !settings.url || settings.url.replace(/\/+$/, '') !== runtime.url);
     const names = runtime.modelNames();
     this.live.files.textContent = names.length
       ? names.map(name => {
@@ -496,18 +515,8 @@ export class ArchitectureView {
       : call && (call.rules || []).length ? t('arch.live.model', { model: call.model, count: call.rules.length }) : '';
     this.live.engine.textContent = [last, decided].filter(Boolean).join('\n');
     this.live.engine.classList.toggle('bad', failed);
-    this.labels.http.sub.textContent = this.reachable ? runtime.url : t('arch.live.unreachable');
-    this.stateEl.textContent = t('runtime.state.' + runtime.state);
-    this.stateEl.className = 'arch-state ' + runtime.state;
-    this.applyState();
-  }
-
-  applyState() {
-    if (!this.nodes.container) return;
-    this.nodes.container.classList.toggle('stopped', this.app.runtime.state === 'stopped');
-    const http = this.paths.http;
-    if (http) http.group.classList.toggle('broken', !this.reachable);
-    this.labels.http.node.classList.toggle('broken', !this.reachable);
+    // the client of the connector gives up on a call after RuleEngine.TimeoutSeconds
+    this.labels.call.sub.textContent = t('arch.live.timeout', { timeout: settings.timeout });
   }
 
   // ── details of a block ──────────────────────────────────────────────────────
@@ -549,7 +558,7 @@ export class ArchitectureView {
     this.detailsEl.hidden = !id;
     clear(this.detailsEl);
     if (!id) return;
-    const frame = id === 'ivy' || id === 'container';
+    const frame = FRAMES.includes(id);
     const code = text => String(text).split('`').map((part, i) => (i % 2 ? h('code', null, part) : part));
     const closeButton = h('button.icon-btn.arch-details-close', {
       type: 'button', title: t('arch.details.close'), 'aria-label': t('arch.details.close'), onclick: () => this.close()
@@ -559,7 +568,7 @@ export class ArchitectureView {
         h('h4', null, t('arch.' + id + '.title')),
         frame ? null : h('span.arch-role', null, t('arch.' + id + '.kind')),
         closeButton),
-      h('p.arch-details-text', null, frame ? t('arch.' + id + '.sub', { image: IMAGE }) : t('arch.' + id + '.text')),
+      h('p.arch-details-text', null, frame ? t('arch.' + id + '.sub', { version: KIE }) : t('arch.' + id + '.text')),
       h('div.arch-kind', null, t('arch.details.label')),
       h('ul', null, t('arch.' + id + '.details').split('|').filter(Boolean).map(item => h('li', null, code(item)))));
   }

@@ -309,8 +309,10 @@ console.log('Tutorial: the path and the pages');
       await shot(page, '01-what-is-dmn');
     }
     if (id === '02') {
-      check(['How the parts fit together', 'The Ivy projects', 'The DMN engine container', 'A decision, block by block'].every(s => info.sections.includes(s)),
-        'page 02 explains the architecture: the parts, the projects, the container, a decision block by block');
+      check(['How the parts fit together', 'The Ivy projects', 'The DMN engine in the connector', 'A decision, block by block'].every(s => info.sections.includes(s)),
+        'page 02 explains the architecture: the parts, the projects, the DMN engine in the connector, a decision block by block');
+      check(!/container|docker|RuleEngine\.Url|localhost:8090/i.test(info.text),
+        'page 02 has no container, no Docker and no URL of the DMN engine any more');
       check(info.text.includes('Axon Ivy Portal'), 'page 02 shows where the Portal fits in');
     }
     if (id === '03') {
@@ -434,19 +436,20 @@ console.log('Tutorial: the path and the pages');
   const seen = [];
   const lookAtArchitecture = lookAtArchitectureInto(seen);
   const page = await playWalkthrough('02',
-    ['ivy', 'http', 'demo', 'connector', 'portal', 'editor', 'image', 'flowRegister', 'flowStored', 'flowDecide', 'flowResult', 'flowWritten', 'designer'],
-    ['ivy', 'container', 'http', 'why', 'demo', 'connector', 'requires', 'portal', 'editor', 'image', 'engine',
+    ['ivy', 'call', 'demo', 'connector', 'portal', 'editor', 'jars', 'timeout', 'flowRegister', 'flowStored', 'flowDecide', 'flowResult', 'flowWritten', 'designer'],
+    ['ivy', 'decided', 'call', 'why', 'demo', 'connector', 'requires', 'portal', 'editor', 'jars', 'engine', 'timeout',
       'flowProcess', 'flowConnector', 'flowRegister', 'flowStored', 'flowEvaluate', 'flowDecide', 'flowResult', 'flowWritten', 'designer'],
     lookAtArchitecture);
   const at = key => seen.find(stop => stop.key === key) || { lit: [], covered: [] };
   const onArch = seen.filter(stop => stop.tab === 'arch');
-  check(onArch.length === 12 && at('designer').tab === 'process', 'the walkthrough plays on the tab Architecture and ends on the process canvas');
+  check(onArch.length === 13 && at('designer').tab === 'process', 'the walkthrough plays on the tab Architecture and ends on the process canvas');
   check(at('portal').lit.includes('portal') && at('portal').lit.includes('connector') && at('portal').flowing === 1,
     'it shows the Portal, and how it calls the connector');
-  check(at('ivy').lit.join() === 'ivy' && at('demo').lit.join() === 'demo' && at('image').lit.join() === 'container', 'it lights the block it talks about: the engine, a project, the container');
+  check(at('ivy').lit.join() === 'ivy' && at('demo').lit.join() === 'demo' && at('jars').lit.join() === 'kie', 'it lights the block it talks about: the engine, a project, the libraries of the connector');
   check(at('connector').lit.join() === 'connector,files' && at('editor').lit.includes('browser'),
     'and what belongs together: the connector and the files it keeps, editor dialog and browser');
-  check(at('http').flowing === 2 && at('flowRegister').flowing === 1 && at('flowResult').flowing === 1, 'the link between engine and container flows in the direction of the call');
+  check(at('call').flowing === 2 && at('flowRegister').flowing === 1 && at('flowResult').flowing === 1, 'the call between connector and DMN engine flows in the direction of the call');
+  check(at('timeout').lit.join() === 'connector,engine,call', 'the time limit is shown on the call: ' + at('timeout').lit.join());
   const framing = stops => {
     const covering = stops.filter(stop => stop.covered.length);
     check(covering.length === 0, 'no note covers what is lit' + (covering.length ? ': ' + covering.map(stop => stop.key + ' over ' + stop.covered.join('+')).join(', ') : ''));
@@ -465,19 +468,25 @@ console.log('Tutorial: the path and the pages');
     return {
       blocks: [...root.querySelectorAll('.arch-diagram [data-arch]')].map(node => node.dataset.arch).sort().join(),
       links: [...root.querySelectorAll('.arch-link')].filter(link => (link.querySelector('.arch-wire').getAttribute('d') || '').length > 10).map(link => link.dataset.link).sort().join(),
-      files: text('files'), engine: text('engine'), demo: text('demo'),
-      state: root.querySelector('.arch-state').textContent,
-      stopped: root.querySelector('.arch-container').classList.contains('stopped'),
-      broken: root.querySelector('.arch-link[data-link="http"]').classList.contains('broken')
+      files: text('files'), engine: text('engine'), demo: text('demo'), connector: text('connector'),
+      call: root.querySelector('[data-arch="call"] .arch-link-sub').textContent,
+      // the DMN engine faces the connector: the call between them runs straight
+      straight: (() => {
+        const centre = id => { const r = root.querySelector('[data-arch="' + id + '"]').getBoundingClientRect(); return r.top + r.height / 2; };
+        return Math.abs(centre('connector') - centre('engine')) < 2;
+      })(),
+      container: root.querySelectorAll('.arch-container, .arch-state').length
     };
   });
   await inApp(page, '[data-tab="arch"]');
   await settle(page, 400);
   let view = await arch();
-  check(view.blocks === 'browser,callable,connector,container,demo,editor,engine,files,http,ivy,portal,ui', 'the diagram has the engine with the Portal, its projects and the files of the application, the container with the DMN engine, and the browser');
-  check(view.links === 'callable,http,ui', 'and the three links between them');
-  check(view.files === 'no model yet' && view.state === 'running' && /invoice-discount\.dmn/.test(view.demo),
-    'it starts without a version: ' + view.files);
+  check(view.blocks === 'browser,call,callable,connector,demo,editor,engine,files,ivy,kie,portal,ui', 'the diagram has the engine with the Portal, its projects, the files of the application and the libraries of the connector with the DMN engine, and the browser');
+  check(view.links === 'call,callable,ui', 'and the three links between them');
+  check(view.container === 0 && view.straight, 'no container: the DMN engine stands in the engine, facing the connector');
+  check(view.files === 'no model yet' && /invoice-discount\.dmn/.test(view.demo), 'it starts without a version: ' + view.files);
+  check(view.connector === 'TimeoutSeconds = 10 · AutoDeploy = true' && view.call === 'gives up after 10 s',
+    'it shows the settings of the connector and the time limit of a call: ' + view.connector + ' | ' + view.call);
   const panelShown = () => page.evaluate(() => getComputedStyle(window.reInteractive.instances()[0].host.shadowRoot.querySelector('.panel')).display !== 'none');
   check(!await panelShown(), 'the tab has no bottom panel');
   // the details of a block: a drawer on the right, that changes with the block and closes again
@@ -539,10 +548,10 @@ console.log('Tutorial: the path and the pages');
     && /last answer: discount = .*, version 1/.test(view.engine) && /rule 6 of discount decided/.test(view.engine),
     'after a run it shows what happened: ' + view.files + ' | ' + view.engine.replace('\n', ' | '));
   await shot(page, '02-92-after-run');
-  await withApp(page, app => app.setRuntimeState('stopped'));
+  await withApp(page, app => app.setVariables(app.variablesText.replace('TimeoutSeconds: "10"', 'TimeoutSeconds: "2"')));
   view = await arch();
-  check(view.state === 'stopped' && view.stopped && view.broken, 'a stopped container is shown as stopped, and the link to it as broken');
-  await shot(page, '02-93-stopped');
+  check(view.call === 'gives up after 2 s' && /^TimeoutSeconds = 2 /.test(view.connector), 'a change of variables.yaml shows on the connector and on its call: ' + view.call);
+  await shot(page, '02-93-timeout');
   await page.close();
 }
 
@@ -778,8 +787,8 @@ const lookAround = seen => async (page, key) => {
 // ── Guide 08: Handle errors ──────────────────────────────────────────────────
 {
   const page = await playWalkthrough('08',
-    ['stopped', 'cut', 'thrown', 'caught', 'code', 'narrow', 'unhandled', 'off', 'notLoaded', 'timeoutSet', 'timedOut'],
-    ['running', 'stopped', 'cut', 'thrown', 'caught', 'otherPath', 'logged', 'code', 'output', 'narrow', 'unhandled', 'unhandledLog', 'autoDeploy', 'off', 'notLoaded', 'refused',
+    ['stopped', 'thrown', 'caught', 'code', 'narrow', 'unhandled', 'off', 'notLoaded', 'timeoutSet', 'timedOut'],
+    ['running', 'stopped', 'thrown', 'caught', 'otherPath', 'logged', 'code', 'output', 'narrow', 'unhandled', 'unhandledLog', 'autoDeploy', 'off', 'notLoaded', 'refused',
       'timeoutVar', 'timeoutSet', 'slow', 'timedOut', 'sameEvent']);
   check(await explore(page) === 'explore', 'after the walkthrough the simulator is editable');
 

@@ -8,17 +8,17 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 
-import com.axonivy.utils.rule.engine.api.EvaluateRequest;
-import com.axonivy.utils.rule.engine.api.EvaluateResponse;
-import com.axonivy.utils.rule.engine.api.ModelVersion;
-import com.axonivy.utils.rule.engine.api.RegisterVersionRequest;
-import com.axonivy.utils.rule.engine.api.VersionSource;
-import com.axonivy.utils.rule.engine.client.DmnEngine;
-import com.axonivy.utils.rule.engine.client.RuleEngineClient;
-import com.axonivy.utils.rule.engine.deploy.Evaluator;
-import com.axonivy.utils.rule.engine.deploy.ModelDeployer;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
+import com.axonivy.utils.rule.engine.engine.DmnEngine;
+import com.axonivy.utils.rule.engine.engine.RuleEngineClient;
+import com.axonivy.utils.rule.engine.evaluation.Evaluator;
+import com.axonivy.utils.rule.engine.evaluation.entity.EvaluateRequest;
+import com.axonivy.utils.rule.engine.evaluation.entity.EvaluateResponse;
+import com.axonivy.utils.rule.engine.version.ModelDeployer;
 import com.axonivy.utils.rule.engine.version.VersionStore;
+import com.axonivy.utils.rule.engine.version.entity.ModelVersion;
+import com.axonivy.utils.rule.engine.version.entity.RegisterVersionRequest;
+import com.axonivy.utils.rule.engine.version.entity.VersionSource;
 
 import ch.ivyteam.ivy.application.project.Project;
 
@@ -38,6 +38,10 @@ import ch.ivyteam.ivy.application.project.Project;
  * </code></pre>
  */
 public final class RuleEngine {
+
+  private interface Errors {
+    String UNWRITABLE = "Cannot write %s";
+  }
 
   private static volatile DmnEngine engine;
 
@@ -149,7 +153,7 @@ public final class RuleEngine {
       Files.createDirectories(file.getParent());
       Files.writeString(file, dmn, StandardCharsets.UTF_8);
     } catch (IOException ex) {
-      throw new IllegalStateException("Cannot write " + file, ex);
+      throw new IllegalStateException(Errors.UNWRITABLE.formatted(file), ex);
     }
     ProjectDmnFiles.refresh();
     return file;

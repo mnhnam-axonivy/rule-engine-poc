@@ -8,8 +8,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.axonivy.utils.rule.engine.RuleEngineConfig.Var;
-import com.axonivy.utils.rule.engine.api.VersionSource;
-import com.axonivy.utils.rule.engine.api.VersionStatus;
 import com.axonivy.utils.rule.engine.program.internal.RuleErrors;
 import com.axonivy.utils.rule.engine.program.internal.RuleTaskExecutor;
 import com.axonivy.utils.rule.engine.test.Address;
@@ -19,6 +17,8 @@ import com.axonivy.utils.rule.engine.test.TestData;
 import com.axonivy.utils.rule.engine.test.mock.MockDmnEngine;
 import com.axonivy.utils.rule.engine.test.mock.TestStore;
 import com.axonivy.utils.rule.engine.version.VersionStore;
+import com.axonivy.utils.rule.engine.version.entity.VersionSource;
+import com.axonivy.utils.rule.engine.version.entity.VersionStatus;
 
 import ch.ivyteam.ivy.bpm.engine.client.BpmClient;
 import ch.ivyteam.ivy.bpm.engine.client.ExecutionResult;
@@ -27,6 +27,7 @@ import ch.ivyteam.ivy.bpm.exec.client.IvyProcessTest;
 import ch.ivyteam.ivy.environment.AppFixture;
 import ch.ivyteam.ivy.scripting.objects.Date;
 import ch.ivyteam.ivy.scripting.objects.DateTime;
+
 import tools.jackson.databind.JsonNode;
 
 /**

@@ -2,9 +2,9 @@ package com.axonivy.utils.rule.engine;
 
 import java.net.URI;
 
-import com.axonivy.utils.rule.engine.deploy.ModelDeployer;
 import com.axonivy.utils.rule.engine.program.internal.RuleTaskEditor;
 import com.axonivy.utils.rule.engine.program.internal.RuleTaskExecutor;
+import com.axonivy.utils.rule.engine.version.ModelDeployer;
 import com.axonivy.utils.rule.engine.version.VersionStore;
 
 import ch.ivyteam.ivy.application.project.Project;
@@ -23,6 +23,10 @@ import ch.ivyteam.ivy.process.program.ui.ProgramUiBuilder;
  * a BPMN error, a result without a field is not written. DMN errors and timeouts raise BPMN errors.</p>
  */
 public class BusinessRuleTask implements ProgramExecutor, ProgramEditorUi, ProgramIconDecorator {
+
+  private interface Logs {
+    String REGISTERED_LATER = "Rule engine: models are registered with the first evaluation: %s";
+  }
 
   @Override
   public AbortableExecution newExecution() {
@@ -64,7 +68,7 @@ public class BusinessRuleTask implements ProgramExecutor, ProgramEditorUi, Progr
       }
       ModelDeployer.deployAll(project, RuleEngine.client(config), VersionStore.current());
     } catch (RuntimeException ex) {
-      Ivy.log().debug("Rule engine: models are registered with the first evaluation: " + ex.getMessage());
+      Ivy.log().debug(Logs.REGISTERED_LATER.formatted(ex.getMessage()));
     }
   }
 

@@ -14,13 +14,15 @@ import com.axonivy.utils.rule.engine.mapping.FieldLocator;
  */
 final class NameMapping {
 
-  private static final String UNMAPPED = "No process data field found for the input(s) %s %s. The process data needs a "
-      + "field named like each input, e.g. in.%s, or map the inputs in the Business Rule Task '%s'.";
+  private interface Errors {
+    String UNMAPPED = "No process data field found for the input(s) %s %s. The process data needs a field named like "
+        + "each input, e.g. in.%s, or map the inputs in the Business Rule Task '%s'.";
+  }
 
   private NameMapping() {}
 
-  /** @param of which decision the inputs belong to, for the message if one is missing */
-  static Map<String, Object> input(List<String> names, ProcessData data, String of, String element) {
+  /** @param selectionDescription which decision the inputs belong to, for the message if one is missing */
+  static Map<String, Object> input(List<String> names, ProcessData data, String selectionDescription, String elementName) {
     var input = new LinkedHashMap<String, Object>();
     var unmapped = new ArrayList<String>();
     for (String name : names) {
@@ -32,7 +34,7 @@ final class NameMapping {
       }
     }
     if (!unmapped.isEmpty()) {
-      throw RuleErrors.mapping(UNMAPPED.formatted(unmapped, of, unmapped.get(0), element));
+      throw RuleErrors.mapping(Errors.UNMAPPED.formatted(unmapped, selectionDescription, unmapped.get(0), elementName));
     }
     return input;
   }

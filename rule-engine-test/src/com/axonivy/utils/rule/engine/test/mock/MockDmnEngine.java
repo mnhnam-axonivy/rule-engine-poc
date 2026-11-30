@@ -6,11 +6,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 
 import com.axonivy.utils.rule.engine.RuleEngine;
-import com.axonivy.utils.rule.engine.api.Message;
-import com.axonivy.utils.rule.engine.client.DmnEngine;
-import com.axonivy.utils.rule.engine.client.DmnResult;
-import com.axonivy.utils.rule.engine.client.exception.RuleEngineApiException;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
+import com.axonivy.utils.rule.engine.engine.DmnEngine;
+import com.axonivy.utils.rule.engine.engine.DmnResult;
+import com.axonivy.utils.rule.engine.engine.entity.Message;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
@@ -106,8 +106,7 @@ public class MockDmnEngine implements DmnEngine {
 
   /** What the engine does with a file it cannot read. */
   public static String unreadable(String message) {
-    throw new RuleEngineApiException(400, RuleEngineApiException.INVALID_MODEL, UNREADABLE_MODEL.formatted(message),
-        null, null);
+    throw RuleEngineApiException.badRequest(RuleEngineApiException.INVALID_MODEL, UNREADABLE_MODEL.formatted(message));
   }
 
   @Override

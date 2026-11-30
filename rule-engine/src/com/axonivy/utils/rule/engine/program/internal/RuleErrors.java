@@ -1,8 +1,8 @@
 package com.axonivy.utils.rule.engine.program.internal;
 
-import com.axonivy.utils.rule.engine.client.exception.RuleEngineApiException;
-import com.axonivy.utils.rule.engine.client.exception.RuleEngineException;
-import com.axonivy.utils.rule.engine.client.exception.RuleEngineTimeoutException;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineApiException;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineException;
+import com.axonivy.utils.rule.engine.engine.exception.RuleEngineTimeoutException;
 
 import ch.ivyteam.ivy.bpm.error.BpmError;
 

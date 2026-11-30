@@ -18,6 +18,8 @@ import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.FieldChanges;
 import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
+import com.axonivy.utils.rule.engine.dmn.internal.DmnHash;
+import com.axonivy.utils.rule.engine.dmn.internal.ProjectRoot;
 import com.axonivy.utils.rule.engine.program.internal.Conf;
 import com.axonivy.utils.rule.engine.program.internal.RuleTaskEditor;
 import com.axonivy.utils.rule.engine.test.mock.TestStore;
@@ -98,7 +100,7 @@ class TestProjectDmn {
     assertThat(discount.parseError()).isNull();
     assertThat(discount.info().name()).isEqualTo("discount");
     assertThat(discount.info().inputNames()).containsExactly("purchaseAmount", "type", "country");
-    assertThat(discount.hash()).hasSize(64).isEqualTo(ProjectDmnFiles.hash(discount.content().replace("\n", "\r\n")));
+    assertThat(discount.hash()).hasSize(64).isEqualTo(DmnHash.of(discount.content().replace("\n", "\r\n")));
   }
 
   /** An engine keeps a deployed project packed: its directory is the .iar, a zip with the files under META-INF/ivy. */
@@ -114,7 +116,7 @@ class TestProjectDmn {
         zip.write(dmn.getBytes(java.nio.charset.StandardCharsets.UTF_8));
       }
 
-      Path root = ProjectDmnFiles.root(iar);
+      Path root = ProjectRoot.of(iar);
 
       assertThat(root).isNotNull();
       assertThat(root.toString()).isEqualTo("/META-INF/ivy");
@@ -124,7 +126,7 @@ class TestProjectDmn {
       }
       var file = new ProjectDmnFiles.DmnFile("discount", root.resolve("dmn/discount.dmn"), "packed", "1", "app v1");
       assertThat(ProjectDmnFiles.load(file).info().inputNames()).containsExactly("purchaseAmount", "type", "country");
-      assertThat(ProjectDmnFiles.root(Files.createTempDirectory("unpacked"))).as("a project folder is its own root").isNotNull();
+      assertThat(ProjectRoot.of(Files.createTempDirectory("unpacked"))).as("a project folder is its own root").isNotNull();
     } finally {
       try {
         Files.deleteIfExists(iar);

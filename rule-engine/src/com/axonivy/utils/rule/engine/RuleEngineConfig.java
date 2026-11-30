@@ -2,10 +2,7 @@ package com.axonivy.utils.rule.engine;
 
 import java.time.Duration;
 
-import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.math.NumberUtils;
-
-import ch.ivyteam.ivy.environment.Ivy;
+import com.axonivy.utils.rule.engine.utils.IvyVar;
 
 /**
  * The settings of the rule engine connector, read from the variables <code>RuleEngine.*</code>.
@@ -20,19 +17,15 @@ public record RuleEngineConfig(
   }
 
   private static final double DEFAULT_TIMEOUT_SECONDS = 10;
+  private static final boolean DEFAULT_AUTO_DEPLOY = true;
 
   public static RuleEngineConfig fromVariables() {
-    return new RuleEngineConfig(
-        seconds(Ivy.var().get(Var.TIMEOUT_SECONDS), DEFAULT_TIMEOUT_SECONDS),
-        !"false".equalsIgnoreCase(StringUtils.trimToEmpty(Ivy.var().get(Var.AUTO_DEPLOY))));
+    double timeoutSeconds = IvyVar.decimal(Var.TIMEOUT_SECONDS, DEFAULT_TIMEOUT_SECONDS);
+    return new RuleEngineConfig(seconds(timeoutSeconds <= 0 ? DEFAULT_TIMEOUT_SECONDS : timeoutSeconds),
+        IvyVar.bool(Var.AUTO_DEPLOY, DEFAULT_AUTO_DEPLOY));
   }
 
   public static Duration seconds(Number seconds) {
     return Duration.ofMillis(Math.max(1, Math.round(seconds.doubleValue() * 1000)));
-  }
-
-  private static Duration seconds(String value, double defaultSeconds) {
-    double seconds = NumberUtils.toDouble(StringUtils.trimToEmpty(value), defaultSeconds);
-    return seconds(seconds <= 0 ? defaultSeconds : seconds);
   }
 }

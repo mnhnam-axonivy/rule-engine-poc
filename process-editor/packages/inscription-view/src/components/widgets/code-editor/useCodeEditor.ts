@@ -1,7 +1,9 @@
 import type { DatabaseColumn } from '@axonivy/process-editor-inscription-protocol';
-import { useState } from 'react';
+import { createContext, use, useState } from 'react';
 import type { monaco } from '../../../monaco/monaco-modules';
 import type { BrowserType, BrowserValue } from '../../browser/useBrowser';
+
+export const BrowserReplacesValue = createContext(false);
 
 export const monacoAutoFocus = (editor: monaco.editor.IStandaloneCodeEditor) => {
   const range = editor.getModel()?.getFullModelRange();
@@ -13,6 +15,7 @@ export const monacoAutoFocus = (editor: monaco.editor.IStandaloneCodeEditor) => 
 
 export const useMonacoEditor = (options?: { macro?: boolean }) => {
   const [editor, setEditor] = useState<monaco.editor.IStandaloneCodeEditor>();
+  const replacesValue = use(BrowserReplacesValue);
 
   const modifyEditor = (value: BrowserValue, type: BrowserType) => {
     if (!editor) {
@@ -27,7 +30,7 @@ export const useMonacoEditor = (options?: { macro?: boolean }) => {
 
     editor.executeEdits('browser', [
       ...firstLineEdits(editor, selection, value.firstLine),
-      { range: editorEditRange(editor, type) || selection, text, forceMoveMarkers: true }
+      { range: editorEditRange(editor, type, replacesValue) || selection, text, forceMoveMarkers: true }
     ]);
 
     if (type === 'func') {
@@ -86,9 +89,9 @@ const firstLineEdits = (editor: monaco.editor.IStandaloneCodeEditor, selection: 
   return [];
 };
 
-const editorEditRange = (editor: monaco.editor.IStandaloneCodeEditor, type: BrowserType) => {
+const editorEditRange = (editor: monaco.editor.IStandaloneCodeEditor, type: BrowserType, replacesValue: boolean) => {
   const editorModel = editor.getModel();
-  if (type === 'condition' && editorModel) {
+  if ((type === 'condition' || replacesValue) && editorModel) {
     return editorModel.getFullModelRange();
   }
 };

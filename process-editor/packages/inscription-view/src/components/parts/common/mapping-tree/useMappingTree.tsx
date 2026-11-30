@@ -34,7 +34,12 @@ export const useMappingTree = (
     () =>
       columnHelper.columns([
         columnHelper.accessor('attribute', {
-          header: header => <ExpandableHeader header={header} name={t('common.label.attribute')} />,
+          header: header =>
+            header.table.getCanSomeRowsExpand() ? (
+              <ExpandableHeader header={header} name={t('common.label.attribute')} />
+            ) : (
+              <span>{t('common.label.attribute')}</span>
+            ),
           cell: cell => (
             <ExpandableCell
               cell={cell}

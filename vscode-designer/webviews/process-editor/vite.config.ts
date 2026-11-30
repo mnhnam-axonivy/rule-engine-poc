@@ -13,6 +13,10 @@ export default defineConfig(() => ({
       ]
     })
   ],
+  // the packages of ../process-editor get copies of their own, which the translations of this webview do not reach
+  resolve: {
+    dedupe: ['i18next', 'react-i18next']
+  },
   build: {
     manifest: 'build.manifest.json',
     outDir: '../../extension/dist/webviews/process-editor',

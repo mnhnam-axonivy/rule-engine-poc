@@ -84,6 +84,36 @@ describe('ConfigurationPart', () => {
     expect(screen.getByText('The process data each input reads.')).toBeInTheDocument();
     expect(screen.getByRole('table')).toBeInTheDocument();
     expect(screen.getByDisplayValue('in.total')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Expand tree' })).not.toBeInTheDocument();
+  });
+
+  test('process data of another type in a row of the mapping table', async () => {
+    const variable = (attribute: string, type: string) => ({ attribute, type, simpleType: type, description: '' });
+    customRender(<Part />, {
+      wrapperProps: {
+        data: { config: { userConfig: { decision: 'm#a', 'decision[m#a].input.amount': 'in.tier' } } },
+        meta: {
+          inScripting: { variables: [variable('in', 'demo.Data')], types: { 'demo.Data': [variable('tier', 'java.lang.String')] } },
+          groups: [
+            {
+              name: 'Input',
+              widgets: [
+                {
+                  configKey: 'decision[m#a].input.amount',
+                  label: 'amount',
+                  help: 'number',
+                  multiline: false,
+                  requiredType: 'java.lang.Number',
+                  widgetType: 'SCRIPT'
+                }
+              ]
+            }
+          ]
+        }
+      }
+    });
+    const message = await screen.findByText('Type mismatch: in.tier is String, not Number.');
+    expect(message.closest('p')?.querySelector('button')).toBeNull();
   });
 
   function assertState(expectedState: PartStateFlag, data?: DeepPartial<ConfigurationData>, validation?: ValidationResult) {

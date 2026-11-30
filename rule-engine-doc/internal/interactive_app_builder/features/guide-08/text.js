@@ -19,8 +19,6 @@ export const strings = {
     'tour.running.text': 'The container listens on `http://localhost:8090`. This switch stands in for `docker start` and `docker stop`.',
     'tour.stopped.title': 'Stopped',
     'tour.stopped.text': 'The container is down now, as after `docker stop axonivy-rule-engine`.',
-    'tour.cut.title': 'Nothing answers',
-    'tour.cut.text': 'The engine and the process are fine. The container is down, so a call of the connector reaches nothing.',
     'tour.thrown.title': 'A BPMN error',
     'tour.thrown.text': 'The element cannot connect. It does not fail with a stack trace: it throws an error with a code that a process can react to.',
     'tour.caught.title': 'Error Boundary Event',

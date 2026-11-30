@@ -28,9 +28,9 @@
  *                                                  variables.yaml, the architecture
  *   d.arch({ lit, flow, label } | null)            on the tab "Architecture": light blocks
  *                                                  (['connector', 'engine']), let links flow
- *                                                  (['http>'] to the DMN engine, ['http<'] back,
- *                                                  'ui>', 'store>', 'code') and quote on a
- *                                                  link ({ http: 'POST …' }); null ends it
+ *                                                  (['call>'] to the DMN engine, ['call<'] back,
+ *                                                  'ui>', 'callable>') and quote on a
+ *                                                  link ({ call: 'evaluate(dmn, input)' }); null ends it
  *   d.edit(target, value | old => value)           type a change: 'f4.inputs', 'f2.code', 'vars',
  *                                                  'dmn:discount:discount.r1.o1' (a cell of a
  *                                                  decision table: file, decision, rule, input
@@ -68,9 +68,9 @@
  *   'log:last'                     the newest line of the Runtime Log
  *   'data:member'                  a field in the Process data view
  *   'side'                         the readout next to variables.yaml
- *   'arch:connector'               a block of the tab "Architecture": ivy, portal, demo, connector,
- *                                  files, container, api, editor, engine, memory, browser;
- *                                  or the label of a link: http, ui, callable. The camera
+ *   'arch:connector'               a part of the tab "Architecture": the frames ivy and kie, the
+ *                                  blocks portal, demo, connector, files, editor, engine, browser;
+ *                                  or the label of a link: call, ui, callable. The camera
  *                                  of the diagram zooms to it and what is lit, on one side
  *                                  of the tab, and the note stands on the other side
  *   (none)                         the note docks in the bottom left corner of the canvas

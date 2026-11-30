@@ -33,14 +33,14 @@ export const strings = {
     'tour.log.title': 'In the Runtime Log',
     'tour.log.text': 'The same Script logs the discount and the total. In the Designer you find the line in the Axon Ivy Runtime Log.',
     'tour.where.title': 'Where it happened',
-    'tour.where.text': 'The Business Rule Task belongs to the connector. It asked the DMN engine in the container, and that decided. The tab Architecture shows these parts and their state at any time.',
+    'tour.where.text': 'The Business Rule Task belongs to the connector. It asked the DMN engine that comes in its libraries, inside the Axon Ivy Engine, and that decided. The tab Architecture shows these parts and their state at any time.',
 
     'tour.versionOne.title': 'One model, one version',
     'tour.versionOne.text': 'The application holds the model `invoice-discount` now: version 1, active, from the source project. Its files are `rule-engine/invoice-discount/1.dmn` and `versions.json`.',
     'tour.lastCall.title': 'The last call',
     'tour.lastCall.text': 'Each evaluation with its inputs, its results, the rules that decided and the version. The editor dialog of `rule-engine-editor`, `RuleEditor/editRule.ivp`, shows a model in the browser.',
     'tour.stored.title': 'In the files of the application',
-    'tour.stored.text': 'The version lies in the files of the application, on the Axon Ivy Engine. The container keeps nothing: every evaluation brings the file.',
+    'tour.stored.text': 'The version lies in the files of the application, on the Axon Ivy Engine. The DMN engine keeps nothing: every evaluation brings the file.',
 
     'tour.stopped.title': 'The DMN engine is down',
     'tour.stopped.text': 'The container is stopped, as if `docker run` had not run.',

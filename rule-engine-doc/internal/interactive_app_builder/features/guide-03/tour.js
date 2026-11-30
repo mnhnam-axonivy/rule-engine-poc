@@ -27,8 +27,8 @@ async function run(d) {
     }
   });
   await d.tab('arch');
-  d.arch({ lit: ['demo', 'connector', 'engine'], flow: ['http>', 'http<'] });
-  await d.note('where', { target: 'arch:http' });
+  d.arch({ lit: ['demo', 'connector', 'engine'], flow: ['call>', 'call<'] });
+  await d.note('where', { target: 'arch:call' });
   d.arch(null);
 }
 
@@ -40,7 +40,7 @@ async function holds(d) {
   await d.note('lastCall', { target: 'runtime:call', extra: 600 });
   await d.panel(null);
   await d.tab('arch');
-  d.arch({ lit: ['files', 'container'] });
+  d.arch({ lit: ['files', 'engine'] });
   await d.note('stored', { target: 'arch:files' });
   d.arch(null);
   await d.tab('process');

@@ -5,7 +5,6 @@ import java.lang.reflect.Type;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -78,8 +77,8 @@ public final class FieldLocator {
   public static Optional<Type> typeOf(Class<?> root, String expression) {
     String[] segments = expression.trim().split("\\.");
     Type type = root;
-    for (int i = 1; i < segments.length; i++) {
-      var property = BeanProperties.find(rawType(type), segments[i].trim());
+    for (int index = 1; index < segments.length; index++) {
+      var property = BeanProperties.find(rawType(type), segments[index].trim());
       if (property.isEmpty()) {
         return Optional.empty();
       }
@@ -99,11 +98,11 @@ public final class FieldLocator {
   public static Optional<Optional<Object>> read(Object data, String expression) {
     String[] segments = expression.trim().split("\\.");
     Object current = data;
-    for (int i = 1; i < segments.length; i++) {
+    for (int index = 1; index < segments.length; index++) {
       if (current == null) {
         return Optional.of(Optional.empty());
       }
-      var property = BeanProperties.find(current.getClass(), segments[i].trim());
+      var property = BeanProperties.find(current.getClass(), segments[index].trim());
       if (property.isEmpty()) {
         return Optional.empty();
       }
@@ -113,12 +112,8 @@ public final class FieldLocator {
   }
 
   private static boolean isDataClass(Class<?> type) {
-    if (type == null || type.isPrimitive() || type.isEnum() || type.isArray() || type.isInterface()) {
-      return false;
-    }
-    String name = type.getName();
-    return !name.startsWith("java.") && !name.startsWith("javax.") && !name.startsWith("jakarta.")
-        && !name.startsWith("ch.ivyteam.");
+    return type != null && !type.isPrimitive() && !type.isEnum() && !type.isArray() && !type.isInterface()
+        && !BeanProperties.isFrameworkClass(type);
   }
 
   private static Class<?> rawType(Type type) {
@@ -134,11 +129,11 @@ public final class FieldLocator {
   /** @return the name without case, blanks and separators: <code>Risk Level</code> and <code>riskLevel</code> are equal */
   public static String normalize(String name) {
     var normalized = new StringBuilder();
-    for (char c : name.toCharArray()) {
-      if (Character.isLetterOrDigit(c)) {
-        normalized.append(Character.toLowerCase(c));
+    for (char character : name.toCharArray()) {
+      if (Character.isLetterOrDigit(character)) {
+        normalized.append(Character.toLowerCase(character));
       }
     }
-    return normalized.toString().toLowerCase(Locale.ROOT);
+    return normalized.toString();
   }
 }

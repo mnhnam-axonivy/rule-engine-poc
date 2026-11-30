@@ -16,8 +16,8 @@ import com.axonivy.utils.rule.engine.api.RegisterVersionRequest;
 import com.axonivy.utils.rule.engine.api.VersionSource;
 import com.axonivy.utils.rule.engine.api.VersionStatus;
 import com.axonivy.utils.rule.engine.client.exception.RuleEngineApiException;
+import com.axonivy.utils.rule.engine.dmn.DmnHash;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
-import com.axonivy.utils.rule.engine.dmn.ProjectDmnFiles;
 
 import ch.ivyteam.ivy.environment.Ivy;
 
@@ -30,6 +30,19 @@ public final class VersionStore {
   private static final Pattern MODEL_NAME = Pattern.compile("[A-Za-z0-9](?:[A-Za-z0-9._-]{0,198}[A-Za-z0-9_-])?");
   private static final Object CHANGES = new Object();
   private static final int DESCRIBED_VERSIONS = 100;
+  private static final String NO_CONTENT = "The request needs the DMN file in 'content'.";
+  private static final String STORED = "Rule engine: stored version %d of model '%s' (source %s, %s)";
+  private static final String EFFECTIVE = "Rule engine: version %d of model '%s' reached its effective date";
+  private static final String NOT_A_DRAFT = "Only a draft can be approved. Version %d of '%s' is %s.";
+  private static final String RETIRE_ACTIVE = "Version %d of '%s' is active. Activate another version or roll back "
+      + "before retiring it.";
+  private static final String FIRST_ACTIVE = "Version %d of '%s' is the first active version, there is nothing to "
+      + "roll back to.";
+  private static final String NO_VERSION = "Model '%s' has no version %d.";
+  private static final String NO_MODEL = "There is no model '%s'.";
+  private static final String NO_ACTIVE_VERSION = "Model '%s' has no active version. Activate one of its versions first.";
+  private static final String INVALID_NAME = "Invalid model name '%s'. Use letters, digits, '.', '_' and '-' (max. 200 "
+      + "characters, not ending with '.').";
   /** What the versions read last decide and need, by the hash of their file: a version is parsed once. */
   private static final Map<String, DmnModelInfo> DESCRIBED = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
     private static final long serialVersionUID = 1L;
@@ -62,10 +75,10 @@ public final class VersionStore {
   public ModelVersion register(String model, RegisterVersionRequest request) {
     requireValidName(model);
     if (request == null || request.content() == null || request.content().isBlank()) {
-      throw invalidRequest("The request needs the DMN file in 'content'.");
+      throw RuleEngineApiException.badRequest(RuleEngineApiException.INVALID_REQUEST, NO_CONTENT);
     }
     String content = request.content();
-    String hash = ProjectDmnFiles.hash(content);
+    String hash = DmnHash.of(content);
     VersionSource source = request.source() == null ? VersionSource.API : request.source();
     synchronized (CHANGES) {
       var index = files.read(model).orElseGet(() -> ModelIndex.of(model));
@@ -80,8 +93,7 @@ public final class VersionStore {
         files.write(model, index);
       }
       if (existing.isEmpty()) {
-        Ivy.log().info("Rule engine: stored version " + entry.version + " of model '" + model + "' (source "
-            + entry.source + ", " + entry.status + ")");
+        Ivy.log().info(STORED.formatted(entry.version, model, entry.source, entry.status));
       }
       return entry.toApi(model, existing.isEmpty());
     }
@@ -91,8 +103,7 @@ public final class VersionStore {
     return change(model, index -> {
       var entry = require(index, model, version);
       if (entry.status != VersionStatus.DRAFT) {
-        throw invalidState("Only a draft can be approved. Version " + version + " of '" + model + "' is "
-            + entry.status.name().toLowerCase() + ".");
+        throw invalidState(NOT_A_DRAFT.formatted(version, model, entry.status.name().toLowerCase()));
       }
       entry.status = VersionStatus.APPROVED;
       return entry;
@@ -112,8 +123,7 @@ public final class VersionStore {
     return change(model, index -> {
       var entry = require(index, model, version);
       if (entry.status == VersionStatus.ACTIVE) {
-        throw invalidState("Version " + version + " of '" + model
-            + "' is active. Activate another version or roll back before retiring it.");
+        throw invalidState(RETIRE_ACTIVE.formatted(version, model));
       }
       if (entry.status == VersionStatus.APPROVED) {
         entry.effectiveDate = null; // a planned activation is cancelled; a version that was live keeps its date
@@ -128,8 +138,7 @@ public final class VersionStore {
     return change(model, index -> {
       var active = index.active().orElseThrow(() -> noActiveVersion(model));
       if (active.previousVersion == null) {
-        throw invalidState("Version " + active.version + " of '" + model
-            + "' is the first active version, there is nothing to roll back to.");
+        throw invalidState(FIRST_ACTIVE.formatted(active.version, model));
       }
       var previous = require(index, model, active.previousVersion);
       activate(index, previous, user, null, true);
@@ -179,12 +188,12 @@ public final class VersionStore {
   public DmnModelInfo describe(ModelVersion version) {
     String content = content(version.model(), version.version());
     // by content, not by version: a model that is deleted and stored again starts with version 1 again
-    String hash = ProjectDmnFiles.hash(content);
+    String hash = DmnHash.of(content);
     DmnModelInfo known = DESCRIBED.get(hash);
     if (known != null) {
       return known;
     }
-    DmnModelInfo info = parse(content);
+    DmnModelInfo info = DmnModelInfo.tryParse(content).orElse(null);
     if (info != null) {
       DESCRIBED.put(hash, info);
     }
@@ -235,7 +244,7 @@ public final class VersionStore {
   /** @return the newest version whose DMN file has this content, line endings ignored */
   private Optional<ModelIndex.Entry> stored(String model, ModelIndex index, String hash) {
     return index.newestFirst().stream()
-        .filter(entry -> hash.equals(ProjectDmnFiles.hash(files.content(model, entry.version))))
+        .filter(entry -> hash.equals(DmnHash.of(files.content(model, entry.version))))
         .findFirst();
   }
 
@@ -271,8 +280,7 @@ public final class VersionStore {
     for (var entry : due) {
       // live from its effective date: no evaluation ran in between, this read is the first after it
       goLive(index, entry, entry.activatedBy, entry.effectiveDate, false);
-      Ivy.log().info("Rule engine: version " + entry.version + " of model '" + index.model
-          + "' reached its effective date");
+      Ivy.log().info(EFFECTIVE.formatted(entry.version, index.model));
     }
     return !due.isEmpty();
   }
@@ -311,17 +319,9 @@ public final class VersionStore {
     return OffsetDateTime.now(ZoneOffset.UTC);
   }
 
-  private static DmnModelInfo parse(String content) {
-    try {
-      return DmnModelInfo.parse(content);
-    } catch (IllegalArgumentException ex) {
-      return null;
-    }
-  }
-
   private static ModelIndex.Entry require(ModelIndex index, String model, int version) {
-    return index.find(version).orElseThrow(() -> new RuleEngineApiException(404,
-        RuleEngineApiException.VERSION_NOT_FOUND, "Model '" + model + "' has no version " + version + ".", null, null));
+    return index.find(version).orElseThrow(
+        () -> RuleEngineApiException.notFound(RuleEngineApiException.VERSION_NOT_FOUND, NO_VERSION.formatted(model, version)));
   }
 
   private static boolean isValidName(String model) {
@@ -330,26 +330,19 @@ public final class VersionStore {
 
   private static void requireValidName(String model) {
     if (!isValidName(model)) {
-      throw invalidRequest("Invalid model name '" + model + "'. Use letters, digits, '.', '_' and '-' "
-          + "(max. 200 characters, not ending with '.').");
+      throw RuleEngineApiException.badRequest(RuleEngineApiException.INVALID_REQUEST, INVALID_NAME.formatted(model));
     }
   }
 
   private static RuleEngineApiException modelNotFound(String model) {
-    return new RuleEngineApiException(404, RuleEngineApiException.MODEL_NOT_FOUND,
-        "There is no model '" + model + "'.", null, null);
+    return RuleEngineApiException.notFound(RuleEngineApiException.MODEL_NOT_FOUND, NO_MODEL.formatted(model));
   }
 
   private static RuleEngineApiException noActiveVersion(String model) {
-    return new RuleEngineApiException(409, RuleEngineApiException.NO_ACTIVE_VERSION,
-        "Model '" + model + "' has no active version. Activate one of its versions first.", null, null);
+    return RuleEngineApiException.conflict(RuleEngineApiException.NO_ACTIVE_VERSION, NO_ACTIVE_VERSION.formatted(model));
   }
 
   private static RuleEngineApiException invalidState(String message) {
-    return new RuleEngineApiException(409, RuleEngineApiException.INVALID_STATE, message, null, null);
-  }
-
-  private static RuleEngineApiException invalidRequest(String message) {
-    return new RuleEngineApiException(400, RuleEngineApiException.INVALID_REQUEST, message, null, null);
+    return RuleEngineApiException.conflict(RuleEngineApiException.INVALID_STATE, message);
   }
 }

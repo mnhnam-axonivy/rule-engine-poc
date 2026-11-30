@@ -27,6 +27,15 @@ public final class ModelDeployer {
 
   /** What this engine has already registered: folder of the store and model name to the fingerprint of the content. */
   private static final Map<String, String> REGISTERED = new ConcurrentHashMap<>();
+  private static final int LISTED_ERRORS = 3;
+  private static final String INVALID = "The DMN model is invalid.";
+  private static final String INVALID_WITH_ERRORS = "The DMN model is invalid: %s%s";
+  private static final String MORE_ERRORS = " (and %d more)";
+  private static final String DEPLOYED_WITH = "Deployed with project %s%s";
+  private static final String NOT_ACTIVE = "Rule engine: version %d of model '%s' from project %s is not active (%s). "
+      + "A newer version was activated, it stays the source of truth. The Portal offers to activate the version of "
+      + "the project.";
+  private static final String NOT_REGISTERED = "Rule engine: cannot register %s: %s";
 
   private ModelDeployer() {}
 
@@ -38,20 +47,11 @@ public final class ModelDeployer {
       RegisterVersionRequest request) {
     var validation = client.validate(request.content());
     if (!validation.valid()) {
-      throw new RuleEngineApiException(400, RuleEngineApiException.INVALID_MODEL, invalid(validation.messages()),
-          validation.messages(), null);
+      throw new RuleEngineApiException(RuleEngineApiException.BAD_REQUEST, RuleEngineApiException.INVALID_MODEL,
+          invalid(validation.messages()), validation.messages(), null);
     }
-    UnsupportedTypes.refuse(model, parsed(request.content()));
+    UnsupportedTypes.refuse(model, DmnModelInfo.tryParse(request.content()).orElse(null));
     return store.register(model, request);
-  }
-
-  /** @return what the DMN declares; null if it cannot be read */
-  private static DmnModelInfo parsed(String dmn) {
-    try {
-      return DmnModelInfo.parse(dmn);
-    } catch (IllegalArgumentException ex) {
-      return null;
-    }
   }
 
   /**
@@ -71,15 +71,12 @@ public final class ModelDeployer {
     ModelVersion version = register(client, store, model, RegisterVersionRequest.builder()
         .content(dmn.content())
         .author(file.application())
-        .description("Deployed with project " + file.project()
-            + (file.projectVersion() == null ? "" : " " + file.projectVersion()))
+        .description(DEPLOYED_WITH.formatted(file.project(), file.projectVersion() == null ? "" : " " + file.projectVersion()))
         .source(VersionSource.PROJECT)
         .build());
     REGISTERED.put(key(store, model), dmn.hash());
     if (!version.isActive()) {
-      Ivy.log().info("Rule engine: version " + version.version() + " of model '" + model + "' from project "
-          + file.project() + " is not active (" + version.status() + "). A newer version was activated, it "
-          + "stays the source of truth. The Portal offers to activate the version of the project.");
+      Ivy.log().info(NOT_ACTIVE.formatted(version.version(), model, file.project(), version.status()));
     }
     return version;
   }
@@ -94,7 +91,7 @@ public final class ModelDeployer {
       try {
         versions.add(register(client, store, file.model(), ProjectDmnFiles.load(file)));
       } catch (RuntimeException ex) {
-        Ivy.log().error("Rule engine: cannot register " + file.path() + ": " + ex.getMessage(), ex);
+        Ivy.log().error(NOT_REGISTERED.formatted(file.path(), ex.getMessage()), ex);
       }
     }
     return versions;
@@ -108,10 +105,11 @@ public final class ModelDeployer {
   private static String invalid(List<Message> findings) {
     var errors = findings.stream().filter(Message::isError).map(Message::message).toList();
     if (errors.isEmpty()) {
-      return "The DMN model is invalid.";
+      return INVALID;
     }
-    String more = errors.size() > 3 ? " (and " + (errors.size() - 3) + " more)" : "";
-    return "The DMN model is invalid: " + String.join(" | ", errors.subList(0, Math.min(3, errors.size()))) + more;
+    String listed = String.join(" | ", errors.subList(0, Math.min(LISTED_ERRORS, errors.size())));
+    String more = errors.size() > LISTED_ERRORS ? MORE_ERRORS.formatted(errors.size() - LISTED_ERRORS) : "";
+    return INVALID_WITH_ERRORS.formatted(listed, more);
   }
 
   private static String key(VersionStore store, String model) {

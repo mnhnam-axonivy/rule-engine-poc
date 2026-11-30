@@ -81,15 +81,17 @@ class ProcessData {
   }
 
   private static boolean isFieldName(String name) {
-    return !name.isEmpty() && isNameStart(name.charAt(0)) && name.chars().allMatch(c -> isNameStart(c) || isDigit(c));
+    return !name.isEmpty() && isNameStart(name.charAt(0))
+        && name.chars().allMatch(character -> isNameStart(character) || isDigit(character));
   }
 
-  private static boolean isNameStart(int c) {
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '$';
+  private static boolean isNameStart(int character) {
+    return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') || character == '_'
+        || character == '$';
   }
 
-  private static boolean isDigit(int c) {
-    return c >= '0' && c <= '9';
+  private static boolean isDigit(int character) {
+    return character >= '0' && character <= '9';
   }
 
   /** Writes a result of the DMN engine to a field, converted to the type of the field. */

@@ -19,8 +19,8 @@ final class NameMapping {
 
   private NameMapping() {}
 
-  /** @param of which decision the inputs belong to, for the message if one is missing */
-  static Map<String, Object> input(List<String> names, ProcessData data, String of, String element) {
+  /** @param selectionDescription which decision the inputs belong to, for the message if one is missing */
+  static Map<String, Object> input(List<String> names, ProcessData data, String selectionDescription, String elementName) {
     var input = new LinkedHashMap<String, Object>();
     var unmapped = new ArrayList<String>();
     for (String name : names) {
@@ -32,7 +32,7 @@ final class NameMapping {
       }
     }
     if (!unmapped.isEmpty()) {
-      throw RuleErrors.mapping(UNMAPPED.formatted(unmapped, of, unmapped.get(0), element));
+      throw RuleErrors.mapping(UNMAPPED.formatted(unmapped, selectionDescription, unmapped.get(0), elementName));
     }
     return input;
   }

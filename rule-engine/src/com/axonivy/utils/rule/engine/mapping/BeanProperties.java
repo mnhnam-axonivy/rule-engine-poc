@@ -27,10 +27,14 @@ public final class BeanProperties {
       try {
         return getter.invoke(bean);
       } catch (ReflectiveOperationException ex) {
-        throw new IllegalStateException("Cannot read '" + name + "' of " + bean.getClass().getName(), ex);
+        throw new IllegalStateException(UNREADABLE.formatted(name, bean.getClass().getName()), ex);
       }
     }
   }
+
+  private static final String UNREADABLE = "Cannot read '%s' of %s";
+  private static final List<String> FRAMEWORK_PACKAGES = List.of("java.", "javax.", "jakarta.", "ch.ivyteam.");
+  private static final List<String> GETTER_PREFIXES = List.of("get", "is");
 
   /** The properties of a class, found once: reflection on every field of a path for every evaluation is costly. */
   private static final ClassValue<Map<String, Property>> PROPERTIES = new ClassValue<>() {
@@ -55,23 +59,29 @@ public final class BeanProperties {
     return PROPERTIES.get(beanClass);
   }
 
+  /** The properties of the declared fields first, in the order a developer expects; then those of getters only. */
   private static LinkedHashMap<String, Property> scan(Class<?> beanClass) {
     var properties = new LinkedHashMap<String, Property>();
-    // declared fields first: they define the order a developer expects
+    addFieldProperties(beanClass, properties);
+    addGetterOnlyProperties(beanClass, properties);
+    return properties;
+  }
+
+  private static void addFieldProperties(Class<?> beanClass, Map<String, Property> properties) {
     for (Class<?> type : hierarchy(beanClass)) {
       for (Field field : type.getDeclaredFields()) {
-        if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) {
-          continue;
+        if (!Modifier.isStatic(field.getModifiers()) && !field.isSynthetic()) {
+          getter(beanClass, field.getName())
+              .ifPresent(getter -> properties.putIfAbsent(field.getName(), property(field.getName(), getter)));
         }
-        getter(beanClass, field.getName())
-            .ifPresent(getter -> properties.putIfAbsent(field.getName(), property(field.getName(), getter)));
       }
     }
-    // then properties that only exist as getter
+  }
+
+  private static void addGetterOnlyProperties(Class<?> beanClass, Map<String, Property> properties) {
     for (Method method : beanClass.getMethods()) {
       propertyName(method).ifPresent(name -> properties.putIfAbsent(name, property(name, method)));
     }
-    return properties;
   }
 
   private static Property property(String name, Method getter) {
@@ -86,15 +96,15 @@ public final class BeanProperties {
     return hierarchy;
   }
 
-  private static boolean isFrameworkClass(Class<?> type) {
+  /** @return whether the class belongs to the JDK, Jakarta or Axon Ivy: it is no data class of a project */
+  static boolean isFrameworkClass(Class<?> type) {
     String name = type.getName();
-    return name.startsWith("java.") || name.startsWith("javax.") || name.startsWith("jakarta.")
-        || name.startsWith("ch.ivyteam.");
+    return FRAMEWORK_PACKAGES.stream().anyMatch(name::startsWith);
   }
 
   private static Optional<Method> getter(Class<?> beanClass, String field) {
     String suffix = capitalize(field);
-    for (String prefix : List.of("get", "is")) {
+    for (String prefix : GETTER_PREFIXES) {
       try {
         Method method = beanClass.getMethod(prefix + suffix);
         if (isGetter(method)) {

@@ -6,13 +6,11 @@ import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
@@ -29,6 +27,11 @@ public final class ProjectDmnFiles {
   public static final String DMN_EXTENSION = ".dmn";
   private static final int MAX_DEPTH = 8;
   private static final long LISTING_TTL_MILLIS = 3000;
+  /** Build output and dependencies hold copies, not sources; so do hidden folders. */
+  private static final Set<String> IGNORED_FOLDERS = Set.of("target", "classes", "node_modules");
+  private static final String UNLISTABLE = "Cannot list the .dmn files of project %s";
+  private static final String UNREADABLE = "Cannot read %s";
+  private static final String UNREADABLE_PACKED = "Cannot read the packed project %s";
 
   /**
    * @param model name of the model: the file name without extension
@@ -109,7 +112,7 @@ public final class ProjectDmnFiles {
           .map(path -> new DmnFile(modelName(path), path, project.name(), version(project), application(project)))
           .toList();
     } catch (IOException | RuntimeException ex) {
-      Ivy.log().warn("Cannot list the .dmn files of project " + project.name(), ex);
+      Ivy.log().warn(UNLISTABLE.formatted(project.name()), ex);
       return List.of();
     }
   }
@@ -126,18 +129,19 @@ public final class ProjectDmnFiles {
         return cached.loaded();
       }
       String content = Files.readString(file.path(), StandardCharsets.UTF_8);
-      DmnModelInfo info = null;
-      String parseError = null;
-      try {
-        info = DmnModelInfo.parse(content);
-      } catch (IllegalArgumentException ex) {
-        parseError = ex.getMessage();
-      }
-      var loaded = new LoadedDmn(file, content, hash(content), info, parseError);
+      var loaded = parsed(file, content);
       CONTENTS.put(file.path(), new CachedContent(lastModified, size, loaded));
       return loaded;
     } catch (IOException ex) {
-      throw new IllegalStateException("Cannot read " + file.path(), ex);
+      throw new IllegalStateException(UNREADABLE.formatted(file.path()), ex);
+    }
+  }
+
+  private static LoadedDmn parsed(DmnFile file, String content) {
+    try {
+      return new LoadedDmn(file, content, DmnHash.of(content), DmnModelInfo.parse(content), null);
+    } catch (IllegalArgumentException ex) {
+      return new LoadedDmn(file, content, DmnHash.of(content), null, ex.getMessage());
     }
   }
 
@@ -171,7 +175,7 @@ public final class ProjectDmnFiles {
       // stays open: a deployed version of a project never changes, a new one is a new file
       return FileSystems.newFileSystem(iar);
     } catch (IOException | RuntimeException ex) {
-      Ivy.log().warn("Cannot read the packed project " + iar, ex);
+      Ivy.log().warn(UNREADABLE_PACKED.formatted(iar), ex);
       return null;
     }
   }
@@ -181,11 +185,10 @@ public final class ProjectDmnFiles {
     return fileName.substring(0, fileName.length() - DMN_EXTENSION.length());
   }
 
-  /** Build output and hidden folders hold copies, not sources. */
-  private static boolean isIgnored(Path relative) {
-    for (Path segment : relative) {
-      String name = segment.toString();
-      if (name.equals("target") || name.equals("classes") || name.equals("node_modules") || name.startsWith(".")) {
+  private static boolean isIgnored(Path relativePath) {
+    for (Path segment : relativePath) {
+      String folder = segment.toString();
+      if (IGNORED_FOLDERS.contains(folder) || folder.startsWith(".")) {
         return true;
       }
     }
@@ -202,20 +205,10 @@ public final class ProjectDmnFiles {
 
   private static String application(Project project) {
     try {
-      var app = project.app();
-      return app.name() + " v" + app.version();
+      var application = project.app();
+      return application.name() + " v" + application.version();
     } catch (RuntimeException ex) {
       return project.name();
-    }
-  }
-
-  public static String hash(String content) {
-    try {
-      var digest = MessageDigest.getInstance("SHA-256");
-      String normalized = content.replace("\r\n", "\n").replace('\r', '\n').strip();
-      return HexFormat.of().formatHex(digest.digest(normalized.getBytes(StandardCharsets.UTF_8)));
-    } catch (NoSuchAlgorithmException ex) {
-      throw new IllegalStateException(ex);
     }
   }
 }

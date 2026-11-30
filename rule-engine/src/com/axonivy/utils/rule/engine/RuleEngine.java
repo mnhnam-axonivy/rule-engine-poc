@@ -39,6 +39,7 @@ import ch.ivyteam.ivy.application.project.Project;
  */
 public final class RuleEngine {
 
+  private static final String UNWRITABLE = "Cannot write %s";
   private static volatile DmnEngine engine;
 
   private RuleEngine() {}
@@ -149,7 +150,7 @@ public final class RuleEngine {
       Files.createDirectories(file.getParent());
       Files.writeString(file, dmn, StandardCharsets.UTF_8);
     } catch (IOException ex) {
-      throw new IllegalStateException("Cannot write " + file, ex);
+      throw new IllegalStateException(UNWRITABLE.formatted(file), ex);
     }
     ProjectDmnFiles.refresh();
     return file;

@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+import org.kie.api.builder.Message.Level;
 import org.kie.dmn.api.core.DMNDecisionResult;
 import org.kie.dmn.api.core.DMNMessage;
 import org.kie.dmn.api.core.DMNModel;
@@ -36,7 +37,6 @@ public final class JitDmnEngine implements DmnEngine {
   private static final String NO_FILE = "of DMN file: null - ";
   private static final String READABLE_NO_FILE = "of the DMN file: ";
   private static final String UTF_8 = "UTF-8";
-  private static final int BAD_REQUEST = 400;
 
   private record Compiled(DMNRuntime runtime, DMNModel model) {}
 
@@ -72,11 +72,11 @@ public final class JitDmnEngine implements DmnEngine {
       DMNModel model = runtime.getModels().get(0);
       if (model.hasErrors()) {
         throw new IllegalStateException(model.getMessages(DMNMessage.Severity.ERROR).stream()
-            .map(DMNMessage::getMessage).collect(Collectors.joining(", ")));
+            .map(DMNMessage::getText).collect(Collectors.joining(", ")));
       }
       return new Compiled(runtime, model);
     } catch (RuntimeException ex) {
-      throw new RuleEngineApiException(BAD_REQUEST, RuleEngineApiException.INVALID_MODEL,
+      throw new RuleEngineApiException(RuleEngineApiException.BAD_REQUEST, RuleEngineApiException.INVALID_MODEL,
           UNREADABLE_MODEL.formatted(readable(ex.getMessage())), null, ex);
     }
   }
@@ -112,14 +112,14 @@ public final class JitDmnEngine implements DmnEngine {
   }
 
   private static Message message(DMNMessage message) {
-    return new Message(severity(message.getSeverity()), readable(message.getMessage()),
+    return new Message(severity(message.getLevel()), readable(message.getText()),
         message.getMessageType() == null ? null : message.getMessageType().name(), message.getSourceId());
   }
 
-  private static String severity(DMNMessage.Severity severity) {
-    return switch (severity) {
-      case WARN -> Message.WARN;
-      case INFO, TRACE -> Message.INFO;
+  private static String severity(Level level) {
+    return switch (level) {
+      case WARNING -> Message.WARN;
+      case INFO -> Message.INFO;
       case null, default -> Message.ERROR;
     };
   }

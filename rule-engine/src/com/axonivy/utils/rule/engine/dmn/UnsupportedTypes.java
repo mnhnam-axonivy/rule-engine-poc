@@ -21,6 +21,7 @@ public final class UnsupportedTypes {
   private static final String NO_TYPE = "has no type";
   private static final String SUMMARY = "%s uses types that are not supported: %s. Supported are " + DmnType.DMN_NAMES
       + ".";
+  private static final String THE_MODEL = "The model '%s'";
 
   private UnsupportedTypes() {}
 
@@ -59,8 +60,8 @@ public final class UnsupportedTypes {
   public static void refuse(String model, DmnModelInfo info) {
     List<String> findings = info == null ? List.of() : of(info);
     if (!findings.isEmpty()) {
-      throw new RuleEngineApiException(400, RuleEngineApiException.UNSUPPORTED_TYPE,
-          summary("The model '" + model + "'", findings), findings.stream().map(Message::error).toList(), null);
+      throw new RuleEngineApiException(RuleEngineApiException.BAD_REQUEST, RuleEngineApiException.UNSUPPORTED_TYPE,
+          summary(THE_MODEL.formatted(model), findings), findings.stream().map(Message::error).toList(), null);
     }
   }
 

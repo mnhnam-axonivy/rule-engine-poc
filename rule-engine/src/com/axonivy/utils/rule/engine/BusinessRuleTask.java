@@ -24,6 +24,8 @@ import ch.ivyteam.ivy.process.program.ui.ProgramUiBuilder;
  */
 public class BusinessRuleTask implements ProgramExecutor, ProgramEditorUi, ProgramIconDecorator {
 
+  private static final String REGISTERED_LATER = "Rule engine: models are registered with the first evaluation: %s";
+
   @Override
   public AbortableExecution newExecution() {
     return new AbortableExecution() {
@@ -64,7 +66,7 @@ public class BusinessRuleTask implements ProgramExecutor, ProgramEditorUi, Progr
       }
       ModelDeployer.deployAll(project, RuleEngine.client(config), VersionStore.current());
     } catch (RuntimeException ex) {
-      Ivy.log().debug("Rule engine: models are registered with the first evaluation: " + ex.getMessage());
+      Ivy.log().debug(REGISTERED_LATER.formatted(ex.getMessage()));
     }
   }
 

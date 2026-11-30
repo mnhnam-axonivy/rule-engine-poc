@@ -11,6 +11,7 @@ import com.axonivy.utils.rule.engine.dmn.UnsupportedTypes;
 import com.axonivy.utils.rule.engine.mapping.DmnType;
 
 import ch.ivyteam.ivy.application.project.Project;
+import ch.ivyteam.ivy.environment.Ivy;
 import ch.ivyteam.ivy.process.program.ui.ProgramGroupBuilder;
 import ch.ivyteam.ivy.process.program.ui.ProgramUiBuilder;
 import ch.ivyteam.ivy.process.program.ui.ProgramWidget;
@@ -20,7 +21,7 @@ import ch.ivyteam.ivy.process.program.ui.select.SelectItem;
  * The inscription mask of the Business Rule Task: the decision, the process data its inputs read and the fields its
  * results fill.
  * <p>The inscription API builds the mask without the configuration of the element, so the groups Input and Output
- * hold the fields of every choice of the dropdown. Their keys name the choice they belong to (see {@link Conf}): the
+ * hold the fields of every choice of the dropdown. Their keys name the choice they belong to (see {@link RuleTaskConfig}): the
  * inscription view of the Designer shows the fields of the first selected decision only, as a mapping table.</p>
  * <p>The types are a text, a number and a truth value, see {@link DmnType}. An input or a result of another type says
  * so in its tooltip, and its decision in the dropdown: the Business Rule Task does not evaluate it.</p>
@@ -42,6 +43,12 @@ public class RuleTaskEditor {
   /** In the tooltip of an input or a result of a type that is not supported, behind its type. */
   public static final String NOT_SUPPORTED = "not supported: use " + DmnType.DMN_NAMES;
   private static final String NO_TYPE = "no type";
+  private static final String NO_RELATIVE_PATH = "Business Rule Task: %s is shown with its project";
+  private static final String DECISION_ICON = "📋";
+  private static final String ALL_DECISIONS_ICON = "🗂️";
+  private static final String WARNING_ICON = "⚠️";
+  /** Separates the parts of a description in the mask, e.g. a type and that it is not supported. */
+  private static final String PART_SEPARATOR = " · ";
 
   private record Model(ProjectDmnFiles.DmnFile file, String location, DmnModelInfo info, String parseError) {
 
@@ -69,7 +76,7 @@ public class RuleTaskEditor {
     List<Model> models = models(project);
 
     ui.group(DECISION_GROUP)
-        .add(ui.multiSelect(Conf.DECISION)
+        .add(ui.multiSelect(RuleTaskConfig.DECISION)
             .label("DMN decision:")
             .items(decisions(models))
             .create())
@@ -86,26 +93,36 @@ public class RuleTaskEditor {
   /** The same choices as the dropdown: each decision, and all decisions of a model with several. */
   private static List<Choice> choices(String model, DmnModelInfo info) {
     var choices = new ArrayList<Choice>();
-    Map<String, String> inputTypes = info.inputTypes();
-    for (var decision : info.decisions()) {
-      String choice = Conf.choice(model, decision.name());
-      choices.add(new Choice(
-          decision.requiredInputs().stream()
-              .map(input -> Row.of(Conf.inputKey(choice, input), input, inputTypes.get(input))).toList(),
-          decision.outputs().stream()
-              .map(output -> Row.of(Conf.outputKey(choice, decision.name(), output.name()), output.name(), output.type()))
-              .toList()));
-    }
+    info.decisions().forEach(decision -> choices.add(decisionChoice(model, decision, info.inputTypes())));
     if (info.decisions().size() > 1) {
-      choices.add(new Choice(
-          info.inputs().stream()
-              .map(input -> Row.of(Conf.inputKey(model, input.name()), input.name(), input.type())).toList(),
-          info.decisions().stream().flatMap(decision -> decision.outputs().stream()
-              .map(output -> new Row(Conf.outputKey(model, decision.name(), output.name()), output.name(),
-                  typeHelp(output.type()) + " · " + decision.name(), ivyType(output.type()))))
-              .toList()));
+      choices.add(allDecisionsChoice(model, info));
     }
     return choices;
+  }
+
+  private static Choice decisionChoice(String model, DmnModelInfo.Decision decision, Map<String, String> inputTypes) {
+    String choice = RuleTaskConfig.choice(model, decision.name());
+    var inputs = decision.requiredInputs().stream()
+        .map(input -> Row.of(RuleTaskConfig.inputKey(choice, input), input, inputTypes.get(input)))
+        .toList();
+    var outputs = decision.outputs().stream()
+        .map(output -> Row.of(RuleTaskConfig.outputKey(choice, decision.name(), output.name()), output.name(),
+            output.type()))
+        .toList();
+    return new Choice(inputs, outputs);
+  }
+
+  /** Every input of the model; every result, its decision named in the tooltip. */
+  private static Choice allDecisionsChoice(String model, DmnModelInfo info) {
+    var inputs = info.inputs().stream()
+        .map(input -> Row.of(RuleTaskConfig.inputKey(model, input.name()), input.name(), input.type()))
+        .toList();
+    var outputs = info.decisions().stream()
+        .flatMap(decision -> decision.outputs().stream()
+            .map(output -> new Row(RuleTaskConfig.outputKey(model, decision.name(), output.name()), output.name(),
+                typeHelp(output.type()) + PART_SEPARATOR + decision.name(), ivyType(output.type()))))
+        .toList();
+    return new Choice(inputs, outputs);
   }
 
   private static void group(ProgramUiBuilder ui, String name, String help, List<Row> rows) {
@@ -131,7 +148,7 @@ public class RuleTaskEditor {
     if (DmnType.ofDmn(type).isPresent()) {
       return type;
     }
-    return (type == null ? NO_TYPE : type) + " · " + NOT_SUPPORTED;
+    return (type == null ? NO_TYPE : type) + PART_SEPARATOR + NOT_SUPPORTED;
   }
 
   /** @return null for a type that is not supported: the field requires no type of its process data */
@@ -155,33 +172,45 @@ public class RuleTaskEditor {
   private static List<SelectItem> decisions(List<Model> models) {
     var items = new ArrayList<SelectItem>();
     for (var model : models) {
-      String name = model.name();
       DmnModelInfo info = model.info();
       if (info == null) {
-        items.add(SelectItem.of(name, name + " (cannot be read)", "⚠️", model.location() + " · " + model.parseError()));
+        items.add(unreadableItem(model));
         continue;
       }
-      for (var decision : info.decisions()) {
-        boolean supported = UnsupportedTypes.of(info, decision.requiredInputs(), List.of(decision)).isEmpty();
-        items.add(SelectItem.of(name + Conf.SEPARATOR + decision.name(), name + " › " + decision.name(),
-            supported ? "📋" : "⚠️",
-            model.location() + remark(supported) + " · in: " + info.describeInputs(decision) + " · out: "
-                + DmnModelInfo.describeOutputs(decision)));
-      }
+      info.decisions().forEach(decision -> items.add(decisionItem(model, info, decision)));
       if (info.decisions().size() > 1) {
-        boolean supported = UnsupportedTypes.of(info).isEmpty();
-        items.add(SelectItem.of(name, name + " › all decisions", supported ? "🗂️" : "⚠️",
-            model.location() + remark(supported) + " · evaluates every decision of the model · in: "
-                + DmnModelInfo.describe(info.inputNames(), info.inputTypes()) + " · out: "
-                + info.decisions().stream().map(DmnModelInfo::describeOutputs).collect(Collectors.joining(", "))));
+        items.add(allDecisionsItem(model, info));
       }
     }
     return items;
   }
 
+  private static SelectItem unreadableItem(Model model) {
+    return SelectItem.of(model.name(), model.name() + " (cannot be read)", WARNING_ICON,
+        model.location() + PART_SEPARATOR + model.parseError());
+  }
+
+  private static SelectItem decisionItem(Model model, DmnModelInfo info, DmnModelInfo.Decision decision) {
+    boolean supported = UnsupportedTypes.of(info, decision.requiredInputs(), List.of(decision)).isEmpty();
+    String description = model.location() + remark(supported) + PART_SEPARATOR + "in: " + info.describeInputs(decision)
+        + PART_SEPARATOR + "out: " + DmnModelInfo.describeOutputs(decision);
+    return SelectItem.of(model.name() + RuleTaskConfig.SEPARATOR + decision.name(), model.name() + " › " + decision.name(),
+        supported ? DECISION_ICON : WARNING_ICON, description);
+  }
+
+  private static SelectItem allDecisionsItem(Model model, DmnModelInfo info) {
+    boolean supported = UnsupportedTypes.of(info).isEmpty();
+    String outputs = info.decisions().stream().map(DmnModelInfo::describeOutputs).collect(Collectors.joining(", "));
+    String description = model.location() + remark(supported) + PART_SEPARATOR
+        + "evaluates every decision of the model" + PART_SEPARATOR + "in: "
+        + DmnModelInfo.describe(info.inputNames(), info.inputTypes()) + PART_SEPARATOR + "out: " + outputs;
+    return SelectItem.of(model.name(), model.name() + " › all decisions", supported ? ALL_DECISIONS_ICON : WARNING_ICON,
+        description);
+  }
+
   /** @return what the dropdown says about a choice with a type that is not supported; nothing about any other */
   private static String remark(boolean supported) {
-    return supported ? "" : " · has types that are " + NOT_SUPPORTED;
+    return supported ? "" : PART_SEPARATOR + "has types that are " + NOT_SUPPORTED;
   }
 
   private static String location(Project project, ProjectDmnFiles.DmnFile file) {
@@ -190,7 +219,7 @@ public class RuleTaskEditor {
         return file.relativePath(project.directory());
       }
     } catch (RuntimeException ex) {
-      // fall through
+      Ivy.log().debug(NO_RELATIVE_PATH.formatted(file.path()), ex);
     }
     return file.project() + "/" + file.path().getFileName();
   }

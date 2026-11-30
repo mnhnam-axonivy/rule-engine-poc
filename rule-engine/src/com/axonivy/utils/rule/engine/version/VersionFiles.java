@@ -34,6 +34,11 @@ final class VersionFiles {
   static final String INDEX = "versions.json";
   static final String DMN_EXTENSION = ".dmn";
   private static final String TEMPORARY = ".tmp";
+  private static final String NO_FILE_AREA = "Cannot find the file area of the application";
+  private static final String UNLISTABLE = "Cannot list the models in %s";
+  private static final String UNREADABLE = "Cannot read %s";
+  private static final String UNWRITABLE = "Cannot write %s";
+  private static final String UNDELETABLE = "Cannot delete %s";
 
   /** The last read of each versions.json, read again once the file changed. */
   private static final Map<Path, Cached> READS = new ConcurrentHashMap<>();
@@ -51,7 +56,7 @@ final class VersionFiles {
     try {
       return new VersionFiles(new File(ROOT, false).getJavaFile().toPath().toAbsolutePath());
     } catch (IOException ex) {
-      throw new UncheckedIOException("Cannot find the file area of the application", ex);
+      throw new UncheckedIOException(NO_FILE_AREA, ex);
     }
   }
 
@@ -69,7 +74,7 @@ final class VersionFiles {
           .sorted(String.CASE_INSENSITIVE_ORDER)
           .toList();
     } catch (IOException ex) {
-      throw new UncheckedIOException("Cannot list the models in " + root, ex);
+      throw new UncheckedIOException(UNLISTABLE.formatted(root), ex);
     }
   }
 
@@ -80,8 +85,8 @@ final class VersionFiles {
       long size = Files.size(index);
       var cached = READS.get(index);
       if (cached == null || !cached.modified().equals(modified) || cached.size() != size) {
-        var read = JsonConverter.fromJson(Files.readString(index, StandardCharsets.UTF_8), ModelIndex.class);
-        cached = new Cached(modified, size, read);
+        var modelIndex = JsonConverter.fromJson(Files.readString(index, StandardCharsets.UTF_8), ModelIndex.class);
+        cached = new Cached(modified, size, modelIndex);
         READS.put(index, cached);
       }
       return Optional.of(cached.index().copy());
@@ -89,7 +94,7 @@ final class VersionFiles {
       READS.remove(index);
       return Optional.empty();
     } catch (IOException ex) {
-      throw new UncheckedIOException("Cannot read " + index, ex);
+      throw new UncheckedIOException(UNREADABLE.formatted(index), ex);
     }
   }
 
@@ -108,7 +113,7 @@ final class VersionFiles {
       }
       READS.remove(target);
     } catch (IOException ex) {
-      throw new UncheckedIOException("Cannot write " + target, ex);
+      throw new UncheckedIOException(UNWRITABLE.formatted(target), ex);
     }
   }
 
@@ -117,7 +122,7 @@ final class VersionFiles {
     try {
       return Files.readString(file, StandardCharsets.UTF_8);
     } catch (IOException ex) {
-      throw new UncheckedIOException("Cannot read " + file, ex);
+      throw new UncheckedIOException(UNREADABLE.formatted(file), ex);
     }
   }
 
@@ -128,7 +133,7 @@ final class VersionFiles {
       Files.createDirectories(file.getParent());
       Files.writeString(file, content, StandardCharsets.UTF_8);
     } catch (IOException ex) {
-      throw new UncheckedIOException("Cannot write " + file, ex);
+      throw new UncheckedIOException(UNWRITABLE.formatted(file), ex);
     }
   }
 
@@ -137,13 +142,13 @@ final class VersionFiles {
     if (!Files.exists(folder)) {
       return;
     }
-    try (Stream<Path> files = Files.walk(folder)) {
-      var all = new ArrayList<>(files.sorted(Comparator.reverseOrder()).toList());
-      for (Path file : all) {
-        Files.delete(file);
+    try (Stream<Path> paths = Files.walk(folder)) {
+      var deepestFirst = new ArrayList<>(paths.sorted(Comparator.reverseOrder()).toList());
+      for (Path path : deepestFirst) {
+        Files.delete(path);
       }
     } catch (IOException ex) {
-      throw new UncheckedIOException("Cannot delete " + folder, ex);
+      throw new UncheckedIOException(UNDELETABLE.formatted(folder), ex);
     }
     READS.remove(folder.resolve(INDEX));
   }

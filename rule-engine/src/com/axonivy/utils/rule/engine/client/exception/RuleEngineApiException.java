@@ -24,8 +24,13 @@ public class RuleEngineApiException extends RuleEngineException {
   public static final String FIELDS_CHANGED = "FIELDS_CHANGED";
   /** A model has an input or a result of a type that is not supported, so it is not stored. */
   public static final String UNSUPPORTED_TYPE = "UNSUPPORTED_TYPE";
-  public static final String UNAUTHORIZED = "UNAUTHORIZED";
   public static final String UNKNOWN = "UNKNOWN";
+
+  /** The status codes a REST API answers such a refusal with. */
+  public static final int BAD_REQUEST = 400;
+  public static final int NOT_FOUND = 404;
+  public static final int CONFLICT = 409;
+  public static final int UNPROCESSABLE = 422;
 
   private final int statusCode;
   private final String code;
@@ -36,6 +41,18 @@ public class RuleEngineApiException extends RuleEngineException {
     this.statusCode = statusCode;
     this.code = code == null ? UNKNOWN : code;
     this.details = details == null ? List.of() : List.copyOf(details);
+  }
+
+  public static RuleEngineApiException badRequest(String code, String message) {
+    return new RuleEngineApiException(BAD_REQUEST, code, message, null, null);
+  }
+
+  public static RuleEngineApiException notFound(String code, String message) {
+    return new RuleEngineApiException(NOT_FOUND, code, message, null, null);
+  }
+
+  public static RuleEngineApiException conflict(String code, String message) {
+    return new RuleEngineApiException(CONFLICT, code, message, null, null);
   }
 
   /** @return the HTTP status code of the answer, or the one a REST API would answer with */

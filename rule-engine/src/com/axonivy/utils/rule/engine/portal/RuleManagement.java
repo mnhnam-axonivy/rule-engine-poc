@@ -1,13 +1,13 @@
 package com.axonivy.utils.rule.engine.portal;
 
-import java.time.OffsetDateTime;
+import static com.axonivy.utils.rule.engine.portal.RuleManagementAnswers.answer;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
-import java.util.function.Supplier;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -18,7 +18,6 @@ import com.axonivy.utils.rule.engine.api.RegisterVersionRequest;
 import com.axonivy.utils.rule.engine.api.VersionSource;
 import com.axonivy.utils.rule.engine.api.VersionStatus;
 import com.axonivy.utils.rule.engine.client.exception.RuleEngineApiException;
-import com.axonivy.utils.rule.engine.client.exception.RuleEngineTimeoutException;
 import com.axonivy.utils.rule.engine.deploy.ModelDeployer;
 import com.axonivy.utils.rule.engine.dmn.DmnModelInfo;
 import com.axonivy.utils.rule.engine.dmn.FieldChanges;
@@ -68,6 +67,12 @@ public final class RuleManagement {
   private static final String NOT_LIVE = "Version %d of '%s' changes fields that the processes map, so it cannot go "
       + "live: %s. Change the .dmn file of the project the same way, map the fields in its Business Rule Tasks and "
       + "deploy it; then activate the version.";
+  private static final String NO_MODEL = "There is no model '%s', neither stored nor in a project.";
+  private static final String NO_NAME_OR_DMN = "A model name and its DMN are required.";
+  private static final String WHICH_VERSION = "Which version of '%s' is meant?";
+  private static final String THE_MODEL = "The model";
+  private static final String NO_EDITOR_LINK = "Rule management: no link to the DMN editor";
+  private static final String UNLISTABLE_FILES = "Rule management: cannot list the .dmn files of the projects";
 
   private RuleManagement() {}
 
@@ -94,31 +99,13 @@ public final class RuleManagement {
       var models = new TreeMap<String, Map<String, Object>>(String.CASE_INSENSITIVE_ORDER);
       for (String name : store.models()) {
         var versions = store.versions(name);
-        var active = versions.stream().filter(ModelVersion::isActive).findFirst();
-        var model = new LinkedHashMap<String, Object>();
-        model.put("name", name);
-        model.put("stored", true);
-        model.put("activeVersion", active.map(ModelVersion::version).orElse(null));
-        model.put("latestVersion", versions.get(0).version());
-        model.put("versionCount", versions.size());
-        model.put("decisions", decisions(store.describe(active.orElse(versions.get(0)))));
-        pending(versions).ifPresent(version -> {
-          model.put("pendingVersion", version.version());
-          model.put("pendingFrom", version.author());
-        });
-        models.put(name, model);
+        var shown = activeOrNewest(versions);
+        models.put(name, RuleManagementAnswers.storedModel(name, versions, store.describe(shown), pending(versions)));
       }
       for (DmnFile file : projectFiles()) {
-        var model = models.computeIfAbsent(file.model(), name -> {
-          var notStored = new LinkedHashMap<String, Object>();
-          notStored.put("name", name);
-          notStored.put("stored", false);
-          notStored.put("versionCount", 0);
-          notStored.put("decisions", decisions(ProjectDmnFiles.load(file).info()));
-          return notStored;
-        });
-        model.putIfAbsent("project", file.project());
-        model.putIfAbsent("file", file.path().getFileName().toString());
+        var model = models.computeIfAbsent(file.model(),
+            name -> RuleManagementAnswers.notStoredModel(name, ProjectDmnFiles.load(file).info()));
+        RuleManagementAnswers.addProjectFile(model, file);
       }
       return new ArrayList<>(models.values());
     });
@@ -129,7 +116,7 @@ public final class RuleManagement {
    * @param versions newest first
    */
   static Optional<ModelVersion> pending(List<ModelVersion> versions) {
-    var active = versions.stream().filter(ModelVersion::isActive).findFirst();
+    var active = active(versions);
     return versions.stream()
         .filter(version -> version.source() == VersionSource.PROJECT)
         .findFirst()
@@ -137,16 +124,20 @@ public final class RuleManagement {
         .filter(version -> active.map(live -> version.version() > live.version()).orElse(false));
   }
 
+  static Optional<ModelVersion> active(List<ModelVersion> versions) {
+    return versions.stream().filter(ModelVersion::isActive).findFirst();
+  }
+
   /**
-   * @return the versions of a model, newest first: see {@link #version(ModelVersion)}, each with fieldChanges: why it
-   *         cannot go live, empty if it can
+   * @return the versions of a model, newest first: see {@link RuleManagementAnswers#version(ModelVersion)}, each with
+   *         fieldChanges: why it cannot go live, empty if it can
    */
   public static RuleManagementAnswer versions(String model) {
     return answer(() -> {
       var store = VersionStore.current();
       DmnModelInfo project = projectInfo(model);
       return store.versions(model).stream()
-          .map(version -> version(version, fieldChanges(project, store.describe(version))))
+          .map(version -> RuleManagementAnswers.version(version, fieldChanges(project, store.describe(version))))
           .toList();
     });
   }
@@ -160,25 +151,14 @@ public final class RuleManagement {
   public static RuleManagementAnswer content(String model, Integer version) {
     return answer(() -> {
       var store = VersionStore.current();
-      var content = new LinkedHashMap<String, Object>();
-      content.put("model", model);
-      Integer wanted = version == null || version.intValue() <= 0 ? null : version;
-      if (wanted == null) {
-        if (!store.exists(model)) {
-          var file = projectFiles().stream().filter(candidate -> candidate.model().equals(model)).findFirst()
-              .orElseThrow(() -> new RuleEngineApiException(404, RuleEngineApiException.MODEL_NOT_FOUND,
-                  "There is no model '" + model + "', neither stored nor in a project.", null, null));
-          content.put("version", null);
-          content.put("project", file.project());
-          content.put("dmn", ProjectDmnFiles.load(file).content());
-          return content;
-        }
-        var versions = store.versions(model);
-        wanted = versions.stream().filter(ModelVersion::isActive).findFirst().orElse(versions.get(0)).version();
+      boolean versionGiven = version != null && version.intValue() > 0;
+      if (!versionGiven && !store.exists(model)) {
+        var file = projectFile(model).orElseThrow(() -> RuleEngineApiException.notFound(
+            RuleEngineApiException.MODEL_NOT_FOUND, NO_MODEL.formatted(model)));
+        return RuleManagementAnswers.content(model, null, ProjectDmnFiles.load(file).content(), file.project());
       }
-      content.put("version", wanted);
-      content.put("dmn", store.content(model, wanted.intValue()));
-      return content;
+      int shown = versionGiven ? version.intValue() : activeOrNewest(store.versions(model)).version();
+      return RuleManagementAnswers.content(model, shown, store.content(model, shown), null);
     });
   }
 
@@ -186,17 +166,13 @@ public final class RuleManagement {
   public static RuleManagementAnswer validate(String dmn) {
     return answer(() -> {
       var result = RuleEngine.client().validate(dmn);
-      DmnModelInfo info = parsed(dmn);
-      List<String> unsupported = info == null ? List.of() : UnsupportedTypes.of(info);
+      List<String> unsupported = DmnModelInfo.tryParse(dmn).map(UnsupportedTypes::of).orElse(List.of());
       var messages = new ArrayList<String>();
-      result.messages().forEach(message -> messages.add(text(message)));
+      result.messages().forEach(message -> messages.add(RuleManagementAnswers.text(message)));
       if (!unsupported.isEmpty()) {
-        messages.add(text(Message.error(UnsupportedTypes.summary("The model", unsupported))));
+        messages.add(RuleManagementAnswers.text(Message.error(UnsupportedTypes.summary(THE_MODEL, unsupported))));
       }
-      var validation = new LinkedHashMap<String, Object>();
-      validation.put("valid", result.valid() && unsupported.isEmpty());
-      validation.put("messages", messages);
-      return validation;
+      return RuleManagementAnswers.validation(result.valid() && unsupported.isEmpty(), messages);
     });
   }
 
@@ -208,16 +184,15 @@ public final class RuleManagement {
    * its fieldChanges say why.
    *
    * @param activate true: go live now; false: keep it as a draft
-   * @return the version, see {@link #version(ModelVersion)}, with its fieldChanges. Its <code>created</code> is false
-   *         if exactly this content was stored already.
+   * @return the version, see {@link RuleManagementAnswers#version(ModelVersion)}, with its fieldChanges. Its
+   *         <code>created</code> is false if exactly this content was stored already.
    */
   public static RuleManagementAnswer save(String model, String dmn, String author, String description, Boolean activate) {
     return answer(() -> {
       if (StringUtils.isBlank(model) || StringUtils.isBlank(dmn)) {
-        throw new RuleEngineApiException(400, RuleEngineApiException.INVALID_REQUEST,
-            "A model name and its DMN are required.", null, null);
+        throw RuleEngineApiException.badRequest(RuleEngineApiException.INVALID_REQUEST, NO_NAME_OR_DMN);
       }
-      List<String> changes = fieldChanges(projectInfo(model), parsed(dmn));
+      List<String> changes = fieldChanges(projectInfo(model), DmnModelInfo.tryParse(dmn).orElse(null));
       var stored = ModelDeployer.register(RuleEngine.client(), VersionStore.current(), model,
           RegisterVersionRequest.builder()
               .content(dmn)
@@ -226,7 +201,7 @@ public final class RuleManagement {
               .source(VersionSource.PORTAL)
               .activate(Boolean.TRUE.equals(activate) && changes.isEmpty())
               .build());
-      return version(stored, changes);
+      return RuleManagementAnswers.version(stored, changes);
     });
   }
 
@@ -239,20 +214,12 @@ public final class RuleManagement {
       var store = VersionStore.current();
       int number = required(model, version);
       refuseToGoLive(store, store.version(model, number));
-      return version(store.activate(model, number, author, null));
+      return RuleManagementAnswers.version(store.activate(model, number, author, null));
     });
   }
 
   public static RuleManagementAnswer retire(String model, Integer version) {
-    return answer(() -> version(VersionStore.current().retire(model, required(model, version))));
-  }
-
-  private static int required(String model, Integer version) {
-    if (version == null || version.intValue() <= 0) {
-      throw new RuleEngineApiException(400, RuleEngineApiException.INVALID_REQUEST,
-          "Which version of '" + model + "' is meant?", null, null);
-    }
-    return version.intValue();
+    return answer(() -> RuleManagementAnswers.version(VersionStore.current().retire(model, required(model, version))));
   }
 
   /**
@@ -262,11 +229,22 @@ public final class RuleManagement {
   public static RuleManagementAnswer rollback(String model, String author) {
     return answer(() -> {
       var store = VersionStore.current();
-      store.versions(model).stream().filter(ModelVersion::isActive).findFirst()
+      active(store.versions(model))
           .map(ModelVersion::previousVersion)
           .ifPresent(previous -> refuseToGoLive(store, store.version(model, previous)));
-      return version(store.rollback(model, author));
+      return RuleManagementAnswers.version(store.rollback(model, author));
     });
+  }
+
+  private static int required(String model, Integer version) {
+    if (version == null || version.intValue() <= 0) {
+      throw RuleEngineApiException.badRequest(RuleEngineApiException.INVALID_REQUEST, WHICH_VERSION.formatted(model));
+    }
+    return version.intValue();
+  }
+
+  private static ModelVersion activeOrNewest(List<ModelVersion> versions) {
+    return active(versions).orElse(versions.get(0));
   }
 
   /** A version stored before the types were checked may have one that is not supported. */
@@ -275,7 +253,7 @@ public final class RuleManagement {
     UnsupportedTypes.refuse(version.model(), info);
     List<String> changes = fieldChanges(projectInfo(version.model()), info);
     if (!changes.isEmpty()) {
-      throw new RuleEngineApiException(409, RuleEngineApiException.FIELDS_CHANGED,
+      throw new RuleEngineApiException(RuleEngineApiException.CONFLICT, RuleEngineApiException.FIELDS_CHANGED,
           NOT_LIVE.formatted(version.version(), version.model(), String.join("; ", changes)),
           changes.stream().map(change -> new Message(Message.WARN, change, null, null)).toList(), null);
     }
@@ -291,46 +269,11 @@ public final class RuleManagement {
 
   /** @return the fields of the .dmn file of the model in a project of the application; null if there is none */
   private static DmnModelInfo projectInfo(String model) {
-    return projectFiles().stream().filter(file -> file.model().equals(model)).findFirst()
-        .map(file -> ProjectDmnFiles.load(file).info())
-        .orElse(null);
+    return projectFile(model).map(file -> ProjectDmnFiles.load(file).info()).orElse(null);
   }
 
-  /** @return what the DMN declares; null if it cannot be read, which the DMN engine reports when it is stored */
-  private static DmnModelInfo parsed(String dmn) {
-    try {
-      return DmnModelInfo.parse(dmn);
-    } catch (RuntimeException ex) {
-      return null;
-    }
-  }
-
-  /**
-   * @return model, version, status, source, author, description, createdAt, effectiveDate (live from; in the
-   *         future if the activation is planned), activatedBy, previousVersion and created. Times are ISO-8601 texts,
-   *         enums their names.
-   */
-  static Map<String, Object> version(ModelVersion version) {
-    var map = new LinkedHashMap<String, Object>();
-    map.put("model", version.model());
-    map.put("version", version.version());
-    map.put("status", version.status() == null ? null : version.status().name());
-    map.put("source", version.source() == null ? null : version.source().name());
-    map.put("author", version.author());
-    map.put("description", version.description());
-    map.put("createdAt", text(version.createdAt()));
-    map.put("effectiveDate", text(version.effectiveDate()));
-    map.put("activatedBy", version.activatedBy());
-    map.put("previousVersion", version.previousVersion());
-    map.put("created", version.created());
-    return map;
-  }
-
-  /** @param fieldChanges why the version cannot go live, see {@link FieldChanges}; empty if it can */
-  static Map<String, Object> version(ModelVersion version, List<String> fieldChanges) {
-    var map = version(version);
-    map.put("fieldChanges", fieldChanges);
-    return map;
+  private static Optional<DmnFile> projectFile(String model) {
+    return projectFiles().stream().filter(file -> file.model().equals(model)).findFirst();
   }
 
   /** @return the link of the process start of the DMN editor dialog, relative to the server; null if not found */
@@ -341,13 +284,9 @@ public final class RuleManagement {
           .map(start -> start.getLink().getRelative())
           .orElse(null);
     } catch (RuntimeException ex) {
-      Ivy.log().debug("Rule management: no link to the DMN editor", ex);
+      Ivy.log().debug(NO_EDITOR_LINK, ex);
       return null;
     }
-  }
-
-  private static List<String> decisions(DmnModelInfo info) {
-    return info == null ? List.of() : info.decisions().stream().map(DmnModelInfo.Decision::name).toList();
   }
 
   /** The .dmn files of the projects of this application. A model of a project hides one of a later project. */
@@ -360,42 +299,8 @@ public final class RuleManagement {
           .forEach(files::add);
       return files;
     } catch (RuntimeException ex) {
-      Ivy.log().warn("Rule management: cannot list the .dmn files of the projects", ex);
+      Ivy.log().warn(UNLISTABLE_FILES, ex);
       return List.of();
     }
-  }
-
-  private static RuleManagementAnswer answer(Supplier<Object> call) {
-    try {
-      return new RuleManagementAnswer(call.get(), null);
-    } catch (RuleEngineTimeoutException ex) {
-      return new RuleManagementAnswer(null, error(TIMEOUT, ex.getMessage(), List.of()));
-    } catch (RuleEngineApiException ex) {
-      return new RuleManagementAnswer(null, error(ex.code(), ex.getMessage(), ex.details().stream().map(RuleManagement::text).toList()));
-    } catch (IllegalStateException ex) {
-      return new RuleManagementAnswer(null, error(FAILED, ex.getMessage(), List.of()));
-    } catch (RuntimeException ex) {
-      Ivy.log().error("Rule management: the call failed", ex);
-      return new RuleManagementAnswer(null, error(FAILED, StringUtils.defaultIfBlank(ex.getMessage(), ex.getClass().getSimpleName()),
-          List.of()));
-    }
-  }
-
-  private static Map<String, Object> error(String code, String message, List<String> details) {
-    var error = new LinkedHashMap<String, Object>();
-    error.put("code", code);
-    error.put("message", message);
-    error.put("details", details);
-    return error;
-  }
-
-  private static String text(Message message) {
-    String severity = StringUtils.defaultIfBlank(message.severity(), Message.ERROR);
-    String source = StringUtils.isBlank(message.sourceId()) ? "" : " (" + message.sourceId() + ")";
-    return severity + ": " + message.message() + source;
-  }
-
-  private static String text(OffsetDateTime time) {
-    return time == null ? null : time.toString();
   }
 }

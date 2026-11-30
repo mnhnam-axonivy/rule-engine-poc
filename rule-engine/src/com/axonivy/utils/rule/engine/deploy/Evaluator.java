@@ -21,8 +21,6 @@ public final class Evaluator {
       "Version %d of model '%s' has no decision '%s'. Its decisions are: %s";
   private static final String EVALUATION_FAILED = "Evaluation of version %d of model '%s' failed: %s";
   private static final String UNKNOWN_ERROR = "unknown error";
-  private static final int NOT_FOUND = 404;
-  private static final int UNPROCESSABLE = 422;
 
   private Evaluator() {}
 
@@ -43,9 +41,9 @@ public final class Evaluator {
 
   /** Only the asked decision counts: the engine evaluates the others too, and they may lack inputs. */
   private static EvaluateResponse one(ModelVersion version, String name, DmnResult result) {
-    var decision = result.decision(name).orElseThrow(() -> new RuleEngineApiException(NOT_FOUND,
+    var decision = result.decision(name).orElseThrow(() -> RuleEngineApiException.notFound(
         RuleEngineApiException.DECISION_NOT_FOUND,
-        DECISION_NOT_FOUND.formatted(version.version(), version.model(), name, result.decisionNames()), null, null));
+        DECISION_NOT_FOUND.formatted(version.version(), version.model(), name, result.decisionNames())));
     if (!decision.succeeded()) {
       throw failed(version, decision.messages());
     }
@@ -70,7 +68,7 @@ public final class Evaluator {
 
   private static RuleEngineApiException failed(ModelVersion version, List<Message> messages) {
     String first = messages.stream().filter(Message::isError).map(Message::message).findFirst().orElse(UNKNOWN_ERROR);
-    return new RuleEngineApiException(UNPROCESSABLE, RuleEngineApiException.EVALUATION_FAILED,
+    return new RuleEngineApiException(RuleEngineApiException.UNPROCESSABLE, RuleEngineApiException.EVALUATION_FAILED,
         EVALUATION_FAILED.formatted(version.version(), version.model(), first), messages, null);
   }
 

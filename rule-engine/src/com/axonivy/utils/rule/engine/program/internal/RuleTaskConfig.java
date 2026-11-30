@@ -6,7 +6,7 @@ package com.axonivy.utils.rule.engine.program.internal;
  * <code>decision[&lt;choice&gt;].&lt;name&gt;</code>. The inscription view of the Designer shows such a field only
  * while the first selected decision is that choice.</p>
  */
-public interface Conf {
+public interface RuleTaskConfig {
   /** Selected decision: <code>model#decision</code>, or <code>model</code> for all decisions of the model. */
   String DECISION = "decision";
   /** Separates model and decision in the value of {@link #DECISION}. */
